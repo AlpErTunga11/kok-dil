@@ -1,0 +1,1652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Italiano Ufficiale 🇮🇹 — A1 & A2 CEFR</title>
+  <meta name="description" content="Official CEFR A1/A2 Italian Language Learning App">
+  <meta name="theme-color" content="#0D0D0D">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🇮🇹</text></svg>">
+  <!-- React 18 + Babel Standalone from CDN — no build step needed -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body, #root { height: 100%; width: 100%; }
+    body { background: #0D0D0D; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+    * { -webkit-tap-highlight-color: transparent; }
+    ::-webkit-scrollbar { width: 3px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
+    #loading { display:flex; align-items:center; justify-content:center; height:100vh; background:#0D0D0D; flex-direction:column; gap:16px; }
+    #loading .flag { font-size:64px; animation: pulse 1.5s ease infinite; }
+    #loading p { color: rgba(245,237,216,0.4); font-family: Georgia, serif; font-size:14px; letter-spacing:2px; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.7;transform:scale(0.95)} }
+  </style>
+</head>
+<body>
+  <div id="loading">
+    <div class="flag">🇮🇹</div>
+    <p>LOADING ITALIANO...</p>
+  </div>
+  <div id="root" style="display:none"></div>
+
+  <script type="text/babel" data-presets="react">
+    const { useState, useEffect, useRef, useCallback } = React;
+
+
+// ═══════════════════════════════════════════════════
+// IMAGE MAP — curated Unsplash photos per module/word
+// ═══════════════════════════════════════════════════
+const IMG = {
+  // Module hero banners
+  hero_a1_m1: "https://images.unsplash.com/photo-1529260830199-42c24126f198?w=700&h=340&fit=crop&q=80",
+  hero_a1_m2: "https://images.unsplash.com/photo-1555992336-03a23c7b20ee?w=700&h=340&fit=crop&q=80",
+  hero_a1_m3: "https://images.unsplash.com/photo-1511895426328-dc8714191011?w=700&h=340&fit=crop&q=80",
+  hero_a1_m4: "https://images.unsplash.com/photo-1516483638261-f4dbaf036963?w=700&h=340&fit=crop&q=80",
+  hero_a1_m5: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=700&h=340&fit=crop&q=80",
+  hero_a1_m6: "https://images.unsplash.com/photo-1568605114967-8130f3a36994?w=700&h=340&fit=crop&q=80",
+  hero_a2_m1: "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?w=700&h=340&fit=crop&q=80",
+  hero_a2_m2: "https://images.unsplash.com/photo-1497366216548-37526070297c?w=700&h=340&fit=crop&q=80",
+  hero_a2_m3: "https://images.unsplash.com/photo-1474487548417-781cb6d646b7?w=700&h=340&fit=crop&q=80",
+  hero_a2_m4: "https://images.unsplash.com/photo-1559757175-5700dde675bc?w=700&h=340&fit=crop&q=80",
+  hero_a2_m5: "https://images.unsplash.com/photo-1483985988355-763728e1cec4?w=700&h=340&fit=crop&q=80",
+  hero_a2_m6: "https://images.unsplash.com/photo-1514890547357-a9ee288728e0?w=700&h=340&fit=crop&q=80",
+  // Individual vocab images (concrete nouns only)
+  "la pizza":       "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=400&h=280&fit=crop&q=75",
+  "la pasta":       "https://images.unsplash.com/photo-1598866594230-a7c12756260f?w=400&h=280&fit=crop&q=75",
+  "il caffè":       "https://images.unsplash.com/photo-1510591509098-f4fdc6d0ff04?w=400&h=280&fit=crop&q=75",
+  "l'acqua":        "https://images.unsplash.com/photo-1548839140-29a749e1cf4d?w=400&h=280&fit=crop&q=75",
+  "il vino":        "https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?w=400&h=280&fit=crop&q=75",
+  "la carne":       "https://images.unsplash.com/photo-1558030006-450675393462?w=400&h=280&fit=crop&q=75",
+  "il pesce":       "https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?w=400&h=280&fit=crop&q=75",
+  "la frutta":      "https://images.unsplash.com/photo-1619566636858-adf3ef46400b?w=400&h=280&fit=crop&q=75",
+  "il formaggio":   "https://images.unsplash.com/photo-1486297678162-eb2a19b0a32d?w=400&h=280&fit=crop&q=75",
+  "la casa":        "https://images.unsplash.com/photo-1568605114967-8130f3a36994?w=400&h=280&fit=crop&q=75",
+  "la cucina":      "https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=400&h=280&fit=crop&q=75",
+  "il bagno":       "https://images.unsplash.com/photo-1552321554-5fefe8c9ef14?w=400&h=280&fit=crop&q=75",
+  "il giardino":    "https://images.unsplash.com/photo-1416879595882-3373a0480b5b?w=400&h=280&fit=crop&q=75",
+  "il treno":       "https://images.unsplash.com/photo-1474487548417-781cb6d646b7?w=400&h=280&fit=crop&q=75",
+  "l'aereo":        "https://images.unsplash.com/photo-1436491865332-7a61a109cc05?w=400&h=280&fit=crop&q=75",
+  "la macchina / l'auto": "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=400&h=280&fit=crop&q=75",
+  "la farmacia":    "https://images.unsplash.com/photo-1587854692152-cbe660dbde88?w=400&h=280&fit=crop&q=75",
+  "la camicia":     "https://images.unsplash.com/photo-1602810316498-ab67cf68c8e1?w=400&h=280&fit=crop&q=75",
+  "le scarpe":      "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400&h=280&fit=crop&q=75",
+  "il vestito":     "https://images.unsplash.com/photo-1539109136881-3be0616acf4b?w=400&h=280&fit=crop&q=75",
+};
+
+// ═══════════════════════════════════════════════════
+// CURRICULUM DATA
+// ═══════════════════════════════════════════════════
+const curriculum = {
+  A1: {
+    label:"A1 – Principiante", subtitle:"Breakthrough Level", color:"#1B5E3B", accent:"#3DAA6E", light:"#E8F5EE",
+    description:"Understand and use familiar everyday expressions.",
+    modules:[
+      { id:"a1_m1", title:"Saluti e Presentazioni", subtitle:"Greetings & Introductions", icon:"👋",
+        cefr:"Can introduce themselves, ask/answer basic personal questions.",
+        vocab:[
+          {it:"Ciao",en:"Hi / Bye",pron:"CHOW",ex:"Ciao, come stai?"},
+          {it:"Buongiorno",en:"Good morning",pron:"bwon-JOR-no",ex:"Buongiorno, signora Rossi!"},
+          {it:"Buonasera",en:"Good evening",pron:"bwona-SAY-ra",ex:"Buonasera a tutti!"},
+          {it:"Buonanotte",en:"Good night",pron:"bwona-NOT-teh",ex:"Buonanotte, a domani."},
+          {it:"Arrivederci",en:"Goodbye (formal)",pron:"ar-ree-veh-DAIR-chee",ex:"Arrivederci, professore!"},
+          {it:"Come stai?",en:"How are you? (informal)",pron:"KO-meh STYE",ex:"Ciao! Come stai?"},
+          {it:"Bene, grazie",en:"Fine, thank you",pron:"BEH-neh GRAT-syeh",ex:"Sto bene, grazie!"},
+          {it:"Piacere",en:"Nice to meet you",pron:"pya-CHEH-reh",ex:"Piacere di conoscerti!"},
+          {it:"Mi chiamo...",en:"My name is...",pron:"mee KYA-mo",ex:"Mi chiamo Marco."},
+          {it:"Come ti chiami?",en:"What is your name?",pron:"KO-meh tee KYA-mee",ex:"Come ti chiami?"},
+          {it:"Di dove sei?",en:"Where are you from?",pron:"dee DO-veh SAY",ex:"Di dove sei?"},
+          {it:"Sono di...",en:"I am from...",pron:"SO-no dee",ex:"Sono di Roma."},
+          {it:"Quanti anni hai?",en:"How old are you?",pron:"KWAN-tee AN-nee AYE",ex:"Quanti anni hai?"},
+          {it:"Ho ... anni",en:"I am ... years old",pron:"oh ... AN-nee",ex:"Ho ventidue anni."},
+          {it:"Per favore",en:"Please",pron:"pair fa-VO-ray",ex:"Un caffè, per favore."},
+        ],
+        grammar:{title:"Verbo ESSERE – Present Tense",explanation:"'Essere' (to be) is irregular and essential. The subject pronoun is often omitted in Italian.",
+          rows:[["io","sono","I am"],["tu","sei","you are"],["lui/lei","è","he/she is"],["noi","siamo","we are"],["voi","siete","you (pl.) are"],["loro","sono","they are"]],
+          notes:["'Io' is often dropped: 'Sono italiano' not 'Io sono italiano'.","Accent on 'è' distinguishes it from 'e' (and)."],
+          examples:["Sono studente. (I am a student.)","Lei è italiana. (She is Italian.)","Siamo amici. (We are friends.)"]},
+        exercises:[
+          {type:"choice",q:"How do you say 'Good evening'?",opts:["Buongiorno","Buonanotte","Buonasera","Ciao"],a:"Buonasera"},
+          {type:"fill",q:"Mi ___ Marco. (My name is Marco)",a:"chiamo",hint:"mi chiamo = my name is"},
+          {type:"choice",q:"Formal goodbye:",opts:["Ciao","Arrivederci","Prego","Grazie"],a:"Arrivederci"},
+          {type:"fill",q:"___ di Roma. (I am from Rome)",a:"Sono",hint:"essere, 1st person"},
+          {type:"choice",q:"'Piacere' means:",opts:["Please","Sorry","Nice to meet you","Thank you"],a:"Nice to meet you"},
+          {type:"fill",q:"Come ___ chiami? (What is your name?)",a:"ti",hint:"informal 'you'"},
+        ]},
+      { id:"a1_m2", title:"Numeri e Date", subtitle:"Numbers & Dates", icon:"🔢",
+        cefr:"Can use numbers 0–1000, tell time, give dates.",
+        vocab:[
+          {it:"zero / uno / due",en:"0 / 1 / 2",pron:"DZEH-ro / OO-no / DOO-eh",ex:"Ho zero pazienze oggi!"},
+          {it:"tre / quattro / cinque",en:"3 / 4 / 5",pron:"TREH / KWAT-tro / CHEEN-kweh",ex:"Cinque euro, grazie."},
+          {it:"sei / sette / otto",en:"6 / 7 / 8",pron:"SEH-ee / SET-teh / OT-to",ex:"Sette giorni in una settimana."},
+          {it:"nove / dieci",en:"9 / 10",pron:"NO-veh / DYEH-chee",ex:"Sono le dieci."},
+          {it:"undici / dodici",en:"11 / 12",pron:"OON-dee-chee / DO-dee-chee",ex:"Sono le undici e mezza."},
+          {it:"venti / trenta / quaranta",en:"20 / 30 / 40",pron:"VEN-tee / TREN-ta / kwa-RAN-ta",ex:"Ho trent'anni."},
+          {it:"cinquanta / sessanta",en:"50 / 60",pron:"cheen-KWAN-ta / ses-SAN-ta",ex:"Sessanta secondi."},
+          {it:"settanta / ottanta / novanta",en:"70 / 80 / 90",pron:"set-TAN-ta / ot-TAN-ta / no-VAN-ta",ex:"Ottanta euro."},
+          {it:"cento / mille",en:"100 / 1000",pron:"CHEN-to / MEEL-leh",ex:"Mille grazie!"},
+          {it:"Che ore sono?",en:"What time is it?",pron:"keh OH-reh SO-no",ex:"Che ore sono? Sono le tre."},
+          {it:"È l'una",en:"It's 1:00",pron:"eh LOO-na",ex:"È l'una in punto."},
+          {it:"Sono le ... e mezza",en:"It's ... thirty",pron:"meh-TZA",ex:"Sono le tre e mezza."},
+          {it:"e un quarto",en:"quarter past",pron:"oon KWAR-to",ex:"Sono le cinque e un quarto."},
+          {it:"meno un quarto",en:"quarter to",pron:"MEH-no",ex:"Sono le sei meno un quarto."},
+          {it:"a mezzogiorno",en:"at noon",pron:"met-tso-JOR-no",ex:"Mangio a mezzogiorno."},
+        ],
+        grammar:{title:"L'Ora – Telling the Time",explanation:"Ask: 'Che ore sono?' Use 'Sono le' + number (exception: 'È l'una' for 1:00, 'È mezzogiorno' for noon).",
+          rows:[["È l'una","1:00","singular exception"],["Sono le due","2:00","standard"],["Sono le tre e mezza","3:30","mezza = half"],["Sono le quattro e un quarto","4:15","un quarto = quarter past"],["Sono le cinque meno un quarto","4:45","meno = minus"]],
+          notes:["Italy uses 24h officially: 'Sono le 14:00' = 2pm.","di mattina / di pomeriggio / di sera add context."],
+          examples:["Che ore sono? – Sono le otto di mattina.","Il treno parte alle diciassette.","È mezzogiorno — ora di pranzo!"]},
+        exercises:[
+          {type:"choice",q:"'One thousand' in Italian:",opts:["cento","mille","centi","mila"],a:"mille"},
+          {type:"fill",q:"Ho ___ anni. (I am 25 years old)",a:"venticinque",hint:"20 + 5 = venti + cinque"},
+          {type:"choice",q:"'Sono le tre e mezza' means:",opts:["3:15","3:30","3:45","2:30"],a:"3:30"},
+          {type:"fill",q:"___ l'una. (It's 1 o'clock)",a:"È",hint:"1:00 is singular exception"},
+          {type:"choice",q:"How do you ask 'What time is it?'",opts:["Che tempo fa?","Che ore sono?","Quanto costa?","Come stai?"],a:"Che ore sono?"},
+          {type:"fill",q:"Sono le cinque ___ un quarto. (It's 4:45)",a:"meno",hint:"quarter TO = meno"},
+        ]},
+      { id:"a1_m3", title:"La Famiglia", subtitle:"The Family", icon:"👨‍👩‍👧",
+        cefr:"Can describe family members using simple vocabulary.",
+        vocab:[
+          {it:"il padre / il papà",en:"the father / dad",pron:"eel PA-dreh",ex:"Mio padre si chiama Luigi."},
+          {it:"la madre / la mamma",en:"the mother / mum",pron:"la MA-dreh",ex:"Mia madre è medica."},
+          {it:"il fratello",en:"the brother",pron:"eel fra-TEL-lo",ex:"Ho un fratello maggiore."},
+          {it:"la sorella",en:"the sister",pron:"la so-REL-la",ex:"Mia sorella si chiama Sofia."},
+          {it:"il nonno / la nonna",en:"grandfather / grandmother",pron:"eel NON-no",ex:"I miei nonni abitano in campagna."},
+          {it:"il marito / la moglie",en:"husband / wife",pron:"eel ma-REE-to",ex:"Mio marito lavora a Milano."},
+          {it:"il figlio / la figlia",en:"son / daughter",pron:"eel FEE-lyo",ex:"Ho una figlia di sei anni."},
+          {it:"lo zio / la zia",en:"uncle / aunt",pron:"lo TSYO",ex:"Mio zio vive a Napoli."},
+          {it:"il cugino / la cugina",en:"cousin (m/f)",pron:"eel koo-JEE-no",ex:"Ho molte cugine."},
+          {it:"i genitori",en:"the parents",pron:"ee jen-ee-TO-ree",ex:"I miei genitori sono in pensione."},
+          {it:"i parenti",en:"the relatives",pron:"ee pa-REN-tee",ex:"Ho molti parenti in Calabria."},
+          {it:"il/la fidanzato/a",en:"boyfriend/girlfriend",pron:"fee-dan-TSA-to",ex:"Ecco il mio fidanzato."},
+          {it:"sposato/a",en:"married",pron:"spo-ZA-to",ex:"Sono sposata da tre anni."},
+          {it:"i figli",en:"the children",pron:"ee FEE-lyee",ex:"Ho due figli."},
+          {it:"la famiglia",en:"the family",pron:"la fa-MEE-lya",ex:"La mia famiglia è grande."},
+        ],
+        grammar:{title:"Aggettivi Possessivi – Possessive Adjectives",explanation:"Possessives agree with the NOUN (not the owner). With singular family members, the article is usually dropped.",
+          rows:[["mio/mia/miei/mie","my","mio padre, mia madre, i miei fratelli"],["tuo/tua/tuoi/tue","your (sing.)","tuo fratello, tua sorella"],["suo/sua/suoi/sue","his/her/its","suo figlio, sua moglie"],["nostro/nostra/...","our","nostro zio, nostra nonna"],["loro (invariable)","their","il loro padre, la loro madre"]],
+          notes:["'Loro' never changes gender/number.","Plural family members keep the article: i miei fratelli, le mie sorelle."],
+          examples:["Mia sorella ha vent'anni.","I miei genitori abitano a Roma.","Il loro nonno ha ottant'anni."]},
+        exercises:[
+          {type:"choice",q:"The grandmother is:",opts:["il nonno","la nonna","la zia","la madre"],a:"la nonna"},
+          {type:"fill",q:"___ padre si chiama Carlo. (My father...)",a:"Mio",hint:"possessive + masc. sing."},
+          {type:"choice",q:"'I parenti' means:",opts:["the parents","the relatives","the patients","the partners"],a:"the relatives"},
+          {type:"fill",q:"Ho due fratelli e una ___. (I have two brothers and one sister)",a:"sorella",hint:"female sibling"},
+          {type:"choice",q:"'Loro' as possessive adjective:",opts:["changes gender","changes number","never changes","adds -a for fem."],a:"never changes"},
+          {type:"fill",q:"___ nonno ha ottant'anni. (My grandfather is 80)",a:"Mio",hint:"nonno = masc. sing. family"},
+        ]},
+      { id:"a1_m4", title:"Giorni, Mesi e Stagioni", subtitle:"Days, Months & Seasons", icon:"📅",
+        cefr:"Can state days, months, seasons and give dates.",
+        vocab:[
+          {it:"lunedì / martedì / mercoledì",en:"Mon / Tue / Wed",pron:"loo-neh-DEE",ex:"Lunedì ho lezione d'italiano."},
+          {it:"giovedì / venerdì",en:"Thu / Fri",pron:"jo-veh-DEE",ex:"Venerdì usciamo!"},
+          {it:"sabato / domenica",en:"Sat / Sun",pron:"SA-ba-to / do-MEH-nee-ka",ex:"Domenica riposo."},
+          {it:"gennaio / febbraio / marzo",en:"Jan / Feb / Mar",pron:"jen-NA-yo",ex:"Il mio compleanno è a gennaio."},
+          {it:"aprile / maggio / giugno",en:"Apr / May / Jun",pron:"a-PREE-leh",ex:"Maggio è bellissimo in Italia!"},
+          {it:"luglio / agosto / settembre",en:"Jul / Aug / Sep",pron:"LOOL-yo",ex:"D'agosto vado in vacanza."},
+          {it:"ottobre / novembre / dicembre",en:"Oct / Nov / Dec",pron:"ot-TO-breh",ex:"A Natale, a dicembre."},
+          {it:"la primavera",en:"spring",pron:"pree-ma-VEH-ra",ex:"La primavera è la mia stagione preferita."},
+          {it:"l'estate",en:"summer",pron:"les-TA-teh",ex:"D'estate vado al mare."},
+          {it:"l'autunno",en:"autumn/fall",pron:"low-TOON-no",ex:"D'autunno le foglie cadono."},
+          {it:"l'inverno",en:"winter",pron:"leen-VAIR-no",ex:"D'inverno nevica in montagna."},
+          {it:"oggi / ieri / domani",en:"today / yesterday / tomorrow",pron:"OD-jee",ex:"Oggi è lunedì."},
+          {it:"la settimana",en:"the week",pron:"la set-tee-MA-na",ex:"La settimana ha sette giorni."},
+          {it:"il mese",en:"the month",pron:"eel MEH-zeh",ex:"Un anno ha dodici mesi."},
+          {it:"l'anno",en:"the year",pron:"LAN-no",ex:"Buon anno nuovo!"},
+        ],
+        grammar:{title:"Articoli Determinativi – Definite Articles",explanation:"Articles agree in gender/number AND change based on the following word's first letter.",
+          rows:[["il","masc. sing.","il giorno, il mese"],["lo","masc. sing. (s+cons, z, gn)","lo studente, lo zio"],["l'","before vowel (m/f)","l'anno, l'estate"],["la","fem. sing.","la settimana, la stagione"],["i","masc. pl.","i giorni, i mesi"],["gli","masc. pl. (before vowel/s+cons)","gli anni, gli studenti"],["le","fem. pl.","le settimane, le stagioni"]],
+          notes:["Days are masculine except domenica (fem.).","Months are always masculine, no article needed with 'a': 'a gennaio'.","Seasons: la primavera, l'estate (fem.); l'autunno, l'inverno (masc.)."],
+          examples:["Il lunedì vado in palestra. (On Mondays...)","D'estate fa caldo.","Gli inverni in Sicilia sono miti."]},
+        exercises:[
+          {type:"choice",q:"Article for 'studente':",opts:["il","lo","la","l'"],a:"lo"},
+          {type:"fill",q:"___ estate è calda. (Summer is hot)",a:"L'",hint:"before vowel, fem."},
+          {type:"choice",q:"Monday in Italian:",opts:["martedì","mercoledì","lunedì","venerdì"],a:"lunedì"},
+          {type:"fill",q:"Il mio compleanno è ___ marzo. (in March)",a:"a",hint:"months use 'a'"},
+          {type:"choice",q:"'L'autunno' is which season?",opts:["spring","summer","autumn","winter"],a:"autumn"},
+          {type:"fill",q:"La settimana ha ___ giorni. (7 days)",a:"sette",hint:"number 7"},
+        ]},
+      { id:"a1_m5", title:"Cibo e Bevande", subtitle:"Food & Drinks", icon:"🍕",
+        cefr:"Can order food and drinks, understand a simple menu.",
+        vocab:[
+          {it:"il pane",en:"bread",pron:"eel PA-neh",ex:"Vorrei del pane, grazie."},
+          {it:"la pasta",en:"pasta",pron:"la PAS-ta",ex:"La pasta è buonissima!"},
+          {it:"la pizza",en:"pizza",pron:"la PEET-tsa",ex:"Una pizza margherita, per favore."},
+          {it:"il caffè",en:"coffee",pron:"eel kaf-FEH",ex:"Un caffè, per favore."},
+          {it:"l'acqua",en:"water",pron:"LAK-kwa",ex:"Acqua naturale o frizzante?"},
+          {it:"il vino",en:"wine",pron:"eel VEE-no",ex:"Un bicchiere di vino rosso."},
+          {it:"la carne",en:"meat",pron:"la KAR-neh",ex:"Non mangio carne."},
+          {it:"il pesce",en:"fish",pron:"eel PEH-sheh",ex:"Il pesce è fresco oggi?"},
+          {it:"la verdura",en:"vegetables",pron:"la ver-DOO-ra",ex:"Mangio molta verdura."},
+          {it:"la frutta",en:"fruit",pron:"la FROOT-ta",ex:"La frutta è in stagione."},
+          {it:"il formaggio",en:"cheese",pron:"eel for-MAD-jo",ex:"Parmigiano è un formaggio italiano."},
+          {it:"il dolce",en:"dessert / sweet",pron:"eel DOL-cheh",ex:"Vorrei un dolce, per favore."},
+          {it:"il conto",en:"the bill",pron:"eel KON-to",ex:"Il conto, per favore!"},
+          {it:"Vorrei...",en:"I would like...",pron:"vor-RAY",ex:"Vorrei una pizza, grazie."},
+          {it:"delizioso!",en:"delicious!",pron:"de-lee-TSYO-so",ex:"Questo è delizioso!"},
+        ],
+        grammar:{title:"Articoli Partitivi – Partitive Articles (some/any)",explanation:"Combine 'di' + definite article to say 'some'. Contracts like other prepositions.",
+          rows:[["del","di + il","del pane (some bread)"],["dello","di + lo","dello zucchero"],["dell'","di + l'","dell'acqua"],["della","di + la","della pasta"],["dei","di + i","dei biscotti"],["degli","di + gli","degli spaghetti"],["delle","di + le","delle verdure"]],
+          notes:["After negatives, omit the partitive: 'Non mangio carne' (not 'della carne').","In informal speech, Italians often skip it: 'Voglio pasta'."],
+          examples:["Vorrei del vino rosso.","Hai dello zucchero?","Compro delle mele al mercato."]},
+        exercises:[
+          {type:"choice",q:"'Some bread' in Italian:",opts:["del pane","della pane","dei pane","il pane"],a:"del pane"},
+          {type:"fill",q:"Vorrei ___ acqua. (I'd like some water)",a:"dell'",hint:"di + l' (before vowel)"},
+          {type:"choice",q:"'Il conto, per favore!' means:",opts:["One coffee please","The menu please","The bill please","One table please"],a:"The bill please"},
+          {type:"fill",q:"Vorrei ___ pizza. (I'd like some pizza)",a:"della",hint:"di + la"},
+          {type:"choice",q:"What does 'delizioso' mean?",opts:["difficult","delicious","different","delicate"],a:"delicious"},
+          {type:"fill",q:"Non mangio ___. (I don't eat meat) — no partitive after negation",a:"carne",hint:"no article after negation"},
+        ]},
+      { id:"a1_m6", title:"La Casa", subtitle:"The Home", icon:"🏠",
+        cefr:"Can describe a home, its rooms and basic furniture.",
+        vocab:[
+          {it:"la casa",en:"the house / home",pron:"la KA-za",ex:"La mia casa è grande."},
+          {it:"l'appartamento",en:"the apartment",pron:"la-par-ta-MEN-to",ex:"Vivo in un appartamento al terzo piano."},
+          {it:"la cucina",en:"the kitchen",pron:"la koo-CHEE-na",ex:"La cucina è piccola ma funzionale."},
+          {it:"il salotto / il soggiorno",en:"the living room",pron:"eel sa-LOT-to",ex:"Guardiamo la TV in salotto."},
+          {it:"la camera da letto",en:"the bedroom",pron:"la KA-meh-ra da LET-to",ex:"Ho una camera da letto grande."},
+          {it:"il bagno",en:"the bathroom",pron:"eel BA-nyo",ex:"Il bagno è in fondo al corridoio."},
+          {it:"lo studio",en:"the study / office",pron:"lo STOO-dyo",ex:"Lavoro nello studio."},
+          {it:"il balcone",en:"the balcony",pron:"eel bal-KO-neh",ex:"Dal balcone si vede il mare."},
+          {it:"il giardino",en:"the garden",pron:"eel jar-DEE-no",ex:"In giardino ci sono i fiori."},
+          {it:"la finestra",en:"the window",pron:"la fee-NES-tra",ex:"Apri la finestra, per favore."},
+          {it:"la porta",en:"the door",pron:"la POR-ta",ex:"Chiudi la porta!"},
+          {it:"il tavolo / la sedia",en:"the table / the chair",pron:"eel TA-vo-lo",ex:"Il tavolo è in cucina."},
+          {it:"il letto",en:"the bed",pron:"eel LET-to",ex:"Il letto è comodissimo."},
+          {it:"grande / piccolo",en:"big / small",pron:"GRAN-deh",ex:"L'appartamento è piccolo."},
+          {it:"al primo piano",en:"on the first floor",pron:"eel PYA-no",ex:"Abito al primo piano."},
+        ],
+        grammar:{title:"C'È / CI SONO – There is / There are",explanation:"'C'è' (there is) and 'ci sono' (there are) describe existence or location.",
+          rows:[["C'è + singular","There is","C'è un bagno."],["Ci sono + plural","There are","Ci sono tre camere."],["Non c'è","There isn't","Non c'è il garage."],["Non ci sono","There aren't","Non ci sono finestre."],["C'è...?","Is there...?","C'è il riscaldamento?"]],
+          notes:["C'è comes from 'ci + è' — the 'i' is absorbed.","Interrogative: just add a question mark and rising intonation."],
+          examples:["In cucina c'è un grande tavolo.","Nella casa ci sono quattro stanze.","Non c'è il garage, purtroppo."]},
+        exercises:[
+          {type:"choice",q:"'There are two bedrooms':",opts:["C'è due camere","Ci sono due camere","C'è due camera","Ci sono due camera"],a:"Ci sono due camere"},
+          {type:"fill",q:"In salotto ___ un divano. (there is a sofa)",a:"c'è",hint:"singular"},
+          {type:"choice",q:"Bedroom in Italian:",opts:["la cucina","il bagno","la camera da letto","il salotto"],a:"la camera da letto"},
+          {type:"fill",q:"Non ___ il garage. (There is no garage)",a:"c'è",hint:"negative singular"},
+          {type:"choice",q:"'Il balcone' is:",opts:["the garden","the balcony","the corridor","the living room"],a:"the balcony"},
+          {type:"fill",q:"Abito ___ primo piano. (I live on the first floor)",a:"al",hint:"a + il = al"},
+        ]},
+    ]
+  },
+  A2:{
+    label:"A2 – Elementare", subtitle:"Waystage Level", color:"#6B2D00", accent:"#D4622A", light:"#FDF0E8",
+    description:"Communicate in simple, routine situations.",
+    modules:[
+      { id:"a2_m1", title:"Il Passato Prossimo", subtitle:"The Present Perfect / Past Tense", icon:"⏳",
+        cefr:"Can talk about past events, experiences and activities.",
+        vocab:[
+          {it:"ieri",en:"yesterday",pron:"YEH-ree",ex:"Ieri sono andato al cinema."},
+          {it:"stamattina",en:"this morning",pron:"sta-mat-TEE-na",ex:"Stamattina ho fatto colazione tardi."},
+          {it:"la settimana scorsa",en:"last week",pron:"SKOR-sa",ex:"La settimana scorsa sono stato a Milano."},
+          {it:"l'anno scorso",en:"last year",pron:"LAN-no SKOR-so",ex:"L'anno scorso ho studiato l'italiano."},
+          {it:"ho mangiato",en:"I ate / have eaten",pron:"oh man-JA-to",ex:"Ho mangiato la pasta."},
+          {it:"sono andato/a",en:"I went",pron:"SO-no an-DA-to",ex:"Sono andato a Roma."},
+          {it:"ho visto",en:"I saw",pron:"oh VEES-to",ex:"Ho visto un film bellissimo."},
+          {it:"ho fatto",en:"I did / made",pron:"oh FAT-to",ex:"Ho fatto i compiti."},
+          {it:"ho detto",en:"I said",pron:"oh DET-to",ex:"Ho detto la verità."},
+          {it:"sono arrivato/a",en:"I arrived",pron:"SO-no ar-ree-VA-to",ex:"Sono arrivato tardi."},
+          {it:"ho letto",en:"I read",pron:"oh LET-to",ex:"Ho letto un buon libro."},
+          {it:"ho scritto",en:"I wrote",pron:"oh SKREET-to",ex:"Ho scritto una lettera."},
+          {it:"ho bevuto",en:"I drank",pron:"oh beh-VOO-to",ex:"Ho bevuto un caffè."},
+          {it:"mi sono svegliato/a",en:"I woke up",pron:"SO-no zveh-LYA-to",ex:"Mi sono svegliato alle sette."},
+          {it:"finalmente",en:"finally",pron:"fee-nal-MEN-teh",ex:"Finalmente ho capito!"},
+        ],
+        grammar:{title:"Passato Prossimo – Formation Rules",explanation:"Formed with AVERE or ESSERE (present) + past participle. Most verbs use AVERE; movement/state-change verbs + reflexives use ESSERE.",
+          rows:[["AVERE + p.p.","regular -are → -ato","parlare → ho parlato"],["","regular -ere → -uto","vendere → ho venduto"],["","regular -ire → -ito","dormire → ho dormito"],["ESSERE + p.p. (agrees!)","Movement/state verbs","Maria è andata (f.) / Mario è andato (m.)"],["Irregular","fare→fatto, dire→detto","ho fatto, ho detto, ho visto"],["","leggere→letto, scrivere→scritto","ho letto, ho scritto"]],
+          notes:["With ESSERE: Marco è arrivato / Maria è arrivata / I ragazzi sono arrivati.","Reflexive verbs ALWAYS use ESSERE: Mi sono alzato/a."],
+          examples:["Ho mangiato la pizza ieri sera.","Siamo andati al mare sabato.","Maria ha letto un bel libro."]},
+        exercises:[
+          {type:"fill",q:"Ieri ___ al cinema. (I went — andare uses ESSERE)",a:"sono andato",hint:"essere + andato"},
+          {type:"choice",q:"Correct past of 'mangiare' for 'io':",opts:["ho mangiato","sono mangiato","ha mangiato","avevo mangiato"],a:"ho mangiato"},
+          {type:"fill",q:"Maria ___ arrivata tardi. (Maria arrived late)",a:"è",hint:"essere, 3rd fem. sing."},
+          {type:"choice",q:"Past participle of 'fare':",opts:["fatto","fato","faito","faro"],a:"fatto"},
+          {type:"fill",q:"Mi sono ___ alle sette. (I woke up at 7)",a:"svegliato",hint:"svegliarsi → svegliato"},
+          {type:"choice",q:"'Ho letto' means:",opts:["I will read","I read (past)","I am reading","I used to read"],a:"I read (past)"},
+        ]},
+      { id:"a2_m2", title:"Il Lavoro e le Professioni", subtitle:"Work & Professions", icon:"💼",
+        cefr:"Can discuss jobs, workplace and simple professional activities.",
+        vocab:[
+          {it:"il/la medico",en:"the doctor",pron:"eel MEH-dee-ko",ex:"Sono medico da dieci anni."},
+          {it:"l'insegnante",en:"the teacher",pron:"leen-sen-YAN-teh",ex:"Mia sorella è insegnante di matematica."},
+          {it:"l'avvocato",en:"the lawyer",pron:"lav-vo-KA-to",ex:"L'avvocato lavora in studio."},
+          {it:"l'ingegnere",en:"the engineer",pron:"leen-jen-YEH-reh",ex:"Sono ingegnere informatico."},
+          {it:"il cuoco / la cuoca",en:"the cook / chef",pron:"eel KWO-ko",ex:"Il cuoco prepara piatti speciali."},
+          {it:"il cameriere/a",en:"waiter / waitress",pron:"eel ka-mer-YEH-reh",ex:"Il cameriere porta il conto."},
+          {it:"l'infermiere/a",en:"nurse",pron:"leen-fer-MYEH-reh",ex:"L'infermiera è molto gentile."},
+          {it:"l'impiegato/a",en:"office worker / employee",pron:"leem-pyeh-GA-to",ex:"Sono impiegata in banca."},
+          {it:"il/la giornalista",en:"journalist",pron:"eel jor-na-LEES-ta",ex:"La giornalista scrive per il Corriere."},
+          {it:"lo stipendio",en:"the salary",pron:"lo stee-PEN-dyo",ex:"Il mio stipendio è buono."},
+          {it:"l'ufficio",en:"the office",pron:"loof-FEE-cho",ex:"Lavoro in ufficio dalle 9 alle 17."},
+          {it:"il collega / la collega",en:"colleague",pron:"eel kol-LEH-ga",ex:"I miei colleghi sono simpatici."},
+          {it:"fare uno stage",en:"to do an internship",pron:"FA-reh",ex:"Faccio uno stage in azienda."},
+          {it:"cercare lavoro",en:"to look for work",pron:"chair-KA-reh",ex:"Sto cercando lavoro."},
+          {it:"lavorare a tempo pieno",en:"to work full-time",pron:"LEM-po PYEH-no",ex:"Lavoro a tempo pieno."},
+        ],
+        grammar:{title:"Verbi Modali – Modal Verbs (potere, dovere, volere, sapere)",explanation:"Modal verbs are irregular in the present tense and are followed by an infinitive.",
+          rows:[["POTERE (can)","posso, puoi, può, possiamo, potete, possono","Posso venire? (Can I come?)"],["DOVERE (must)","devo, devi, deve, dobbiamo, dovete, devono","Devo lavorare. (I must work.)"],["VOLERE (to want)","voglio, vuoi, vuole, vogliamo, volete, vogliono","Voglio studiare."],["SAPERE (to know how)","so, sai, sa, sappiamo, sapete, sanno","Sa suonare la chitarra."]],
+          notes:["Negation goes before the modal: 'Non posso venire' (I can't come).","In past: 'Ho dovuto lavorare' (I had to work) — these use AVERE."],
+          examples:["Devo andare in ufficio alle otto.","Puoi aiutarmi con questo?","Vogliamo imparare l'italiano."]},
+        exercises:[
+          {type:"fill",q:"Non ___ venire alla festa. (I can't come)",a:"posso",hint:"potere, 1st sing."},
+          {type:"choice",q:"'I must study':",opts:["Voglio studiare","Posso studiare","Devo studiare","Sapere studiare"],a:"Devo studiare"},
+          {type:"fill",q:"___ suonare la chitarra? (Can you play the guitar?)",a:"Sai",hint:"sapere, 2nd sing."},
+          {type:"choice",q:"'Vogliamo' means:",opts:["they want","you want","we want","I want"],a:"we want"},
+          {type:"fill",q:"Il mio collega ___ lavorare da casa. (wants to)",a:"vuole",hint:"volere, 3rd sing."},
+          {type:"choice",q:"'Lo stipendio' means:",opts:["the office","the colleague","the salary","the internship"],a:"the salary"},
+        ]},
+      { id:"a2_m3", title:"I Trasporti e i Viaggi", subtitle:"Transport & Travel", icon:"🚂",
+        cefr:"Can buy tickets, read timetables, ask for directions.",
+        vocab:[
+          {it:"il treno",en:"the train",pron:"eel TREH-no",ex:"Il treno parte alle dieci."},
+          {it:"l'autobus / il bus",en:"the bus",pron:"low-to-BOOS",ex:"Prendo l'autobus ogni giorno."},
+          {it:"la metropolitana / la metro",en:"the metro",pron:"met-ro-po-lee-TA-na",ex:"La metro è veloce e conveniente."},
+          {it:"l'aereo",en:"the plane",pron:"la-EH-reh-o",ex:"Prendo l'aereo per Londra."},
+          {it:"la macchina / l'auto",en:"the car",pron:"la MAK-kee-na",ex:"Vado in macchina al lavoro."},
+          {it:"il biglietto",en:"the ticket",pron:"eel beel-YET-to",ex:"Vorrei un biglietto per Roma."},
+          {it:"andata e ritorno",en:"return ticket",pron:"an-DA-ta eh ree-TOR-no",ex:"Un biglietto andata e ritorno, per favore."},
+          {it:"il binario",en:"the platform / track",pron:"eel bee-NA-ryo",ex:"Il treno è al binario tre."},
+          {it:"partire",en:"to leave / depart",pron:"par-TEE-reh",ex:"Il treno parte tra dieci minuti."},
+          {it:"arrivare",en:"to arrive",pron:"ar-ree-VA-reh",ex:"Arriviamo a Roma alle sedici."},
+          {it:"il ritardo",en:"the delay",pron:"eel ree-TAR-do",ex:"Il treno ha un ritardo di venti minuti."},
+          {it:"la prenotazione",en:"the reservation / booking",pron:"preh-no-ta-TSYO-neh",ex:"Ho una prenotazione per le diciotto."},
+          {it:"cambiare treno",en:"to change trains",pron:"kam-BYA-reh",ex:"Devo cambiare treno a Firenze?"},
+          {it:"il taxi",en:"the taxi",pron:"eel TAK-see",ex:"Prendo un taxi dall'aeroporto."},
+          {it:"Dov'è la fermata?",en:"Where is the stop?",pron:"la fair-MA-ta",ex:"Dov'è la fermata dell'autobus?"},
+        ],
+        grammar:{title:"Preposizioni Articolate – Contracted Prepositions",explanation:"When 'a, di, da, in, su' meet a definite article, they contract into one word.",
+          rows:[["a + il = al","Vado al mercato","to the market"],["a + la = alla","Alla stazione","at/to the station"],["a + l' = all'","All'aeroporto","at/to the airport"],["di + il = del","Del treno","of the train"],["da + la = dalla","Dalla stazione","from the station"],["in + il = nel","Nel treno","in the train"],["su + il = sul","Sul binario","on the platform"]],
+          notes:["'In' does NOT contract with countries/rooms: in Italia, in cucina.","'Da' = from/since/at someone's place: 'Vado dal medico'."],
+          examples:["Il treno arriva alla stazione alle dieci.","Vado al binario tre.","Sul binario 5 c'è il treno per Venezia."]},
+        exercises:[
+          {type:"choice",q:"'At the station':",opts:["alla stazione","della stazione","nella stazione","dalla stazione"],a:"alla stazione"},
+          {type:"fill",q:"Vado ___ aeroporto. (to the airport)",a:"all'",hint:"a + l'"},
+          {type:"choice",q:"'Il ritardo' means:",opts:["the arrival","the ticket","the delay","the platform"],a:"the delay"},
+          {type:"fill",q:"Il treno è ___ binario tre. (on platform 3)",a:"al",hint:"a + il"},
+          {type:"choice",q:"A return ticket is:",opts:["solo andata","andata e ritorno","il biglietto","la prenotazione"],a:"andata e ritorno"},
+          {type:"fill",q:"Vengo ___ lavoro. (I'm coming from work)",a:"dal",hint:"da + il"},
+        ]},
+      { id:"a2_m4", title:"La Salute e il Corpo", subtitle:"Health & the Body", icon:"🏥",
+        cefr:"Can describe health problems and symptoms to a doctor or pharmacist.",
+        vocab:[
+          {it:"la testa",en:"the head",pron:"la TES-ta",ex:"Ho mal di testa."},
+          {it:"il mal di testa",en:"headache",pron:"eel mal dee TES-ta",ex:"Prendo una pastiglia per il mal di testa."},
+          {it:"la febbre",en:"fever",pron:"la FEB-breh",ex:"Ho la febbre a 38."},
+          {it:"il raffreddore",en:"cold (illness)",pron:"eel raf-fred-DO-reh",ex:"Ho preso un brutto raffreddore."},
+          {it:"la tosse",en:"cough",pron:"la TOS-seh",ex:"Ho la tosse da tre giorni."},
+          {it:"il mal di pancia",en:"stomachache",pron:"eel mal dee PAN-cha",ex:"Il bambino ha mal di pancia."},
+          {it:"la farmacia",en:"pharmacy",pron:"la far-ma-CHEE-a",ex:"Vado in farmacia."},
+          {it:"la medicina / il farmaco",en:"medicine",pron:"la meh-DEE-chee-na",ex:"Prendo la medicina tre volte al giorno."},
+          {it:"il medico / il dottore",en:"the doctor",pron:"eel MEH-dee-ko",ex:"Devo andare dal medico."},
+          {it:"mi fa male...",en:"...hurts me",pron:"mee fa MA-leh",ex:"Mi fa male la schiena."},
+          {it:"mi sento male",en:"I feel ill",pron:"mee SEN-to MA-leh",ex:"Mi sento male oggi."},
+          {it:"stare meglio",en:"to feel better",pron:"STA-reh MEL-yo",ex:"Adesso sto meglio, grazie."},
+          {it:"l'allergia",en:"allergy",pron:"lal-lair-JEE-a",ex:"Ho un'allergia ai frutti di mare."},
+          {it:"la ricetta",en:"the prescription",pron:"la ree-CHET-ta",ex:"Il medico mi ha dato una ricetta."},
+          {it:"chiamare il 118",en:"call emergency (Italy)",pron:"chee-a-MA-reh",ex:"Chiama il 118! (Italy's emergency number)"},
+        ],
+        grammar:{title:"Verbi Riflessivi – Reflexive Verbs",explanation:"Reflexive verbs describe actions done to oneself, using reflexive pronouns (mi, ti, si, ci, vi, si).",
+          rows:[["mi lavo","I wash myself","Mi lavo le mani ogni giorno."],["ti alzi","you get up","A che ora ti alzi?"],["si chiama","he/she is called","Come si chiama?"],["ci vestiamo","we get dressed","Ci vestiamo in fretta."],["vi svegliate","you (pl.) wake up","Vi svegliate tardi?"],["si sentono","they feel","Non si sentono bene oggi."]],
+          notes:["Reflexive verbs end in -si in infinitive: lavarsi, alzarsi, svegliarsi.","In passato prossimo, reflexive verbs ALWAYS use ESSERE: Mi sono alzato/a."],
+          examples:["Mi sento stanco oggi.","Si chiama Andrea.","Ci siamo svegliati tardi stamattina."]},
+        exercises:[
+          {type:"fill",q:"Come ___ chiami? (What is your name?)",a:"ti",hint:"reflexive, 2nd person"},
+          {type:"choice",q:"'I feel ill' in Italian:",opts:["Mi fa male","Mi sento male","Sono malato","Ho male"],a:"Mi sento male"},
+          {type:"fill",q:"Mi sono ___ tardi stamattina. (I woke up late)",a:"svegliato",hint:"svegliarsi → svegliato"},
+          {type:"choice",q:"'La febbre' means:",opts:["the headache","the cold","the fever","the cough"],a:"the fever"},
+          {type:"fill",q:"Mi fa male ___ schiena. (My back hurts)",a:"la",hint:"feminine article"},
+          {type:"choice",q:"Italy's emergency number:",opts:["112","118","115","119"],a:"118"},
+        ]},
+      { id:"a2_m5", title:"Lo Shopping e i Vestiti", subtitle:"Shopping & Clothing", icon:"👗",
+        cefr:"Can buy clothes, describe preferences, discuss prices and sizes.",
+        vocab:[
+          {it:"la camicia",en:"shirt",pron:"la ka-MEE-cha",ex:"Questa camicia è elegante."},
+          {it:"i pantaloni",en:"trousers / pants",pron:"ee pan-ta-LO-nee",ex:"I pantaloni sono troppo larghi."},
+          {it:"la gonna",en:"skirt",pron:"la GON-na",ex:"Mi piace questa gonna blu."},
+          {it:"le scarpe",en:"shoes",pron:"leh SKAR-peh",ex:"Le scarpe sono comode?"},
+          {it:"il vestito",en:"dress / suit",pron:"eel ves-TEE-to",ex:"Che bel vestito!"},
+          {it:"la giacca",en:"jacket",pron:"la JAK-ka",ex:"Ho bisogno di una giacca."},
+          {it:"il maglione",en:"sweater / jumper",pron:"eel mal-YO-neh",ex:"Questo maglione è molto caldo."},
+          {it:"la taglia",en:"clothing size",pron:"la TA-lya",ex:"Che taglia porti?"},
+          {it:"il numero",en:"shoe size",pron:"eel NOO-meh-ro",ex:"Che numero porti?"},
+          {it:"largo / stretto",en:"loose / tight",pron:"LAR-go / STRET-to",ex:"È troppo stretto."},
+          {it:"mi piace / mi piacciono",en:"I like (sing/pl)",pron:"mee PYA-cheh",ex:"Mi piacciono questi jeans."},
+          {it:"costa / costano",en:"it costs / they cost",pron:"KOS-ta",ex:"Quanto costa questa borsa?"},
+          {it:"lo sconto",en:"the discount",pron:"lo SKON-to",ex:"C'è uno sconto?"},
+          {it:"il camerino",en:"the fitting room",pron:"eel ka-meh-REE-no",ex:"Posso provarlo in camerino?"},
+          {it:"fare shopping",en:"to go shopping",pron:"FA-reh",ex:"Andiamo a fare shopping sabato."},
+        ],
+        grammar:{title:"PIACERE – 'To Like' (Indirect Object Construction)",explanation:"'Piacere' works opposite to English: the THING liked is the subject; the PERSON who likes it is the indirect object.",
+          rows:[["mi piace + singular","I like (s.th. singular)","Mi piace la pizza."],["mi piacciono + plural","I like (s.th. plural)","Mi piacciono i vestiti."],["ti piace / piacciono","you like","Ti piace questo colore?"],["gli piace (to him)","he likes","Gli piace il calcio."],["le piace (to her)","she likes","Le piace la musica."],["ci piace / piacciono","we like","Ci piacciono i film italiani."]],
+          notes:["Dislike: 'Non mi piace' / 'Non mi piacciono'.","Past: 'Mi è piaciuto/a' (I liked - s.) / 'Mi sono piaciuti/e' (I liked - pl.)"],
+          examples:["Mi piace questo vestito rosso.","Non mi piacciono le scarpe strette.","Ti è piaciuto il film?"]},
+        exercises:[
+          {type:"choice",q:"'I like the shoes' (plural):",opts:["Mi piace le scarpe","Mi piacciono le scarpe","Mi piaciono le scarpe","Mi piace le scarpa"],a:"Mi piacciono le scarpe"},
+          {type:"fill",q:"Quanto ___ questa gonna? (How much does this skirt cost?)",a:"costa",hint:"singular item"},
+          {type:"choice",q:"'La taglia' refers to:",opts:["shoe size","clothing size","price","discount"],a:"clothing size"},
+          {type:"fill",q:"Posso provarlo in ___? (Can I try it in the fitting room?)",a:"camerino",hint:"fitting room"},
+          {type:"choice",q:"'Gli piace' means:",opts:["I like","she likes","he likes","they like"],a:"he likes"},
+          {type:"fill",q:"Mi ___ questo maglione. (I like this sweater — singular)",a:"piace",hint:"singular → piace"},
+        ]},
+      { id:"a2_m6", title:"Il Futuro Semplice", subtitle:"The Simple Future", icon:"🔮",
+        cefr:"Can talk about future plans, make predictions and arrangements.",
+        vocab:[
+          {it:"domani",en:"tomorrow",pron:"do-MA-nee",ex:"Domani andrò a Roma."},
+          {it:"dopodomani",en:"day after tomorrow",pron:"do-po-do-MA-nee",ex:"Dopodomani arriva mia madre."},
+          {it:"la prossima settimana",en:"next week",pron:"PROS-see-ma",ex:"La prossima settimana partirò."},
+          {it:"il prossimo anno",en:"next year",pron:"PROS-see-mo",ex:"Il prossimo anno mi laureo."},
+          {it:"tra poco",en:"in a little while",pron:"tra PO-ko",ex:"Il treno arriverà tra poco."},
+          {it:"forse",en:"perhaps / maybe",pron:"FOR-seh",ex:"Forse verrò alla festa."},
+          {it:"probabilmente",en:"probably",pron:"pro-ba-beel-MEN-teh",ex:"Probabilmente pioverà domani."},
+          {it:"sicuramente",en:"certainly",pron:"see-koo-ra-MEN-teh",ex:"Sicuramente ti piacerà l'Italia."},
+          {it:"avere intenzione di",en:"to intend to",pron:"in-ten-TSYO-neh",ex:"Ho intenzione di imparare il cinese."},
+          {it:"avere voglia di",en:"to feel like / want to",pron:"VOL-ya",ex:"Ho voglia di mangiare il gelato."},
+          {it:"sarò",en:"I will be",pron:"sa-RO",ex:"Sarò pronto tra cinque minuti."},
+          {it:"andrò",en:"I will go",pron:"an-DRO",ex:"Domani andrò al mare."},
+          {it:"verrò",en:"I will come",pron:"ver-RO",ex:"Verrò alla festa domani sera."},
+          {it:"farò",en:"I will do/make",pron:"fa-RO",ex:"Farò una torta per il compleanno."},
+          {it:"avrò",en:"I will have",pron:"av-RO",ex:"Avrò più tempo la prossima settimana."},
+        ],
+        grammar:{title:"Futuro Semplice – Formation",explanation:"Add endings to the infinitive (drop final -e, -are verbs change 'a'→'e'). All verbs share the same endings.",
+          rows:[["io → -erò","parlerò / prenderò / partirò","IRREGULAR: sarò, avrò, farò, andrò"],["tu → -erai","parlerai / prenderai / partirai","verrò, potrò, dovrò, vorrò"],["lui/lei → -erà","parlerà / prenderà / partirà",""],["noi → -eremo","parleremo / prenderemo / partiremo",""],["voi → -erete","parlerete / prenderete / partirete",""],["loro → -eranno","parleranno / prenderanno / partiranno",""]],
+          notes:["-are verbs: 'a' becomes 'e': parlare→parlerò (not parlarò).","Future also expresses probability: 'Avrà trent'anni' = She's probably thirty."],
+          examples:["Domani andrò al mare.","L'anno prossimo studieremo a Firenze.","Sarà difficile, ma ce la faremo!"]},
+        exercises:[
+          {type:"fill",q:"Domani ___ a Roma. (I will go — irregular)",a:"andrò",hint:"andare → andr-"},
+          {type:"choice",q:"Future of 'parlare' for 'noi':",opts:["parleremo","parlareamo","parleromo","parliamo"],a:"parleremo"},
+          {type:"fill",q:"Il prossimo anno ___ a Firenze. (we will study)",a:"studieremo",hint:"studiare → studier-"},
+          {type:"choice",q:"'Forse' means:",opts:["certainly","never","perhaps","always"],a:"perhaps"},
+          {type:"fill",q:"___ pronto tra cinque minuti. (I will be ready — irregular)",a:"Sarò",hint:"essere → sarò"},
+          {type:"choice",q:"Future of 'fare' for 'io':",opts:["farò","faerò","faccio","farà"],a:"farò"},
+        ]},
+    ]
+  }
+};
+
+const levelTests = {
+  A1:{title:"Test Finale A1 – Certificazione",questions:[
+    {q:"How do you say 'Good morning'?",opts:["Buonanotte","Buonasera","Buongiorno","Arrivederci"],a:"Buongiorno"},
+    {q:"Complete: 'Mi ___ Marco' (My name is Marco)",opts:["sono","chiamo","ho","stai"],a:"chiamo"},
+    {q:"'Mia sorella' means:",opts:["My brother","My sister","My mother","My cousin"],a:"My sister"},
+    {q:"The correct article for 'studente' is:",opts:["il","lo","la","l'"],a:"lo"},
+    {q:"'Ci sono tre camere' means:",opts:["There is three rooms","There are three rooms","I have three rooms","Three rooms"],a:"There are three rooms"},
+    {q:"How do you say 'Where is the bathroom?'",opts:["Dove il bagno?","Dov'è il bagno?","Come il bagno?","Il bagno dove?"],a:"Dov'è il bagno?"},
+    {q:"'Vorrei del vino' uses which type of article?",opts:["definite","partitive","possessive","indefinite"],a:"partitive"},
+    {q:"Days of the week in Italian are:",opts:["feminine","masculine (except domenica)","always with article","neuter"],a:"masculine (except domenica)"},
+    {q:"'Ho ventidue anni' means:",opts:["I am twelve","I am twenty-two","I have two","I am two"],a:"I am twenty-two"},
+    {q:"Plural of 'la finestra':",opts:["le finestre","i finestre","le finestri","la finestre"],a:"le finestre"},
+  ]},
+  A2:{title:"Test Finale A2 – Certificazione",questions:[
+    {q:"Complete: 'Ieri ___ andato al cinema.'",opts:["ho","sono","sei","ha"],a:"sono"},
+    {q:"'Non posso venire' means:",opts:["I don't want to come","I can't come","I must come","I won't come"],a:"I can't come"},
+    {q:"'Vado alla stazione' → 'alla' is:",opts:["a + la","di + la","da + la","in + la"],a:"a + la"},
+    {q:"'Mi piacciono le scarpe' — why 'piacciono' (not 'piace')?",opts:["I is plural","shoes is plural","you is plural","we is plural"],a:"shoes is plural"},
+    {q:"Future of 'essere' for 'io':",opts:["sarò","starò","serò","erò"],a:"sarò"},
+    {q:"Reflexive verbs in passato prossimo use:",opts:["avere","essere","stare","fare"],a:"essere"},
+    {q:"'Ho mal di testa' means:",opts:["I have a stomachache","I have a headache","I have a fever","I have a cold"],a:"I have a headache"},
+    {q:"Modal verb for obligation (must):",opts:["potere","volere","dovere","sapere"],a:"dovere"},
+    {q:"'Da + il' contracts to:",opts:["dal","del","al","nel"],a:"dal"},
+    {q:"Past participle of 'scrivere':",opts:["scritto","scrivuto","scrivato","scrito"],a:"scritto"},
+  ]}
+};
+
+// ═══════════════════ GLOBAL STYLES ═══════════════════
+const STYLES = `
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Lora:ital,wght@0,400;0,600;1,400&display=swap');
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Lora',Georgia,serif;background:#0D0D0D;overflow-x:hidden}
+  ::-webkit-scrollbar{width:3px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#555;border-radius:2px}
+
+  /* ── Page transitions ── */
+  .page-enter{animation:pageIn 0.45s cubic-bezier(0.22,1,0.36,1) both}
+  .page-exit{animation:pageOut 0.3s ease forwards}
+  @keyframes pageIn{from{opacity:0;transform:translateY(24px) scale(0.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+  @keyframes pageOut{from{opacity:1}to{opacity:0;transform:translateY(-16px)}}
+
+  .slide-left{animation:slideLeft 0.4s cubic-bezier(0.22,1,0.36,1) both}
+  .slide-right{animation:slideRight 0.4s cubic-bezier(0.22,1,0.36,1) both}
+  @keyframes slideLeft{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:translateX(0)}}
+  @keyframes slideRight{from{opacity:0;transform:translateX(-40px)}to{opacity:1;transform:translateX(0)}}
+
+  .fade-up{animation:fadeUp 0.35s ease both}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+
+  /* ── Stagger children ── */
+  .stagger>*{opacity:0;animation:fadeUp 0.4s ease forwards}
+  .stagger>*:nth-child(1){animation-delay:0.05s}
+  .stagger>*:nth-child(2){animation-delay:0.12s}
+  .stagger>*:nth-child(3){animation-delay:0.19s}
+  .stagger>*:nth-child(4){animation-delay:0.26s}
+  .stagger>*:nth-child(5){animation-delay:0.33s}
+  .stagger>*:nth-child(6){animation-delay:0.40s}
+
+  /* ── Flip card ── */
+  .flip-card{perspective:900px;cursor:pointer}
+  .flip-inner{transition:transform 0.6s cubic-bezier(0.4,0,0.2,1);transform-style:preserve-3d;position:relative}
+  .flip-inner.flipped{transform:rotateY(180deg)}
+  .flip-front,.flip-back{backface-visibility:hidden;-webkit-backface-visibility:hidden;position:absolute;width:100%;height:100%}
+  .flip-back{transform:rotateY(180deg)}
+
+  /* ── Buttons & interactions ── */
+  .btn{transition:all 0.2s cubic-bezier(0.34,1.56,0.64,1);cursor:pointer}
+  .btn:hover{transform:translateY(-2px) scale(1.02);filter:brightness(1.1)}
+  .btn:active{transform:translateY(0) scale(0.97)}
+
+  /* ── Pulse for mic ── */
+  .mic-active{animation:micPulse 1.2s ease infinite}
+  @keyframes micPulse{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,0.5)}50%{box-shadow:0 0 0 20px rgba(220,38,38,0)}}
+
+  /* ── Speaker pulse ── */
+  .speaker-active{animation:spkPulse 1s ease infinite}
+  @keyframes spkPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+
+  /* ── Particle floats ── */
+  .particle{position:absolute;pointer-events:none;animation:floatUp linear infinite}
+  @keyframes floatUp{0%{transform:translateY(0) rotate(0deg);opacity:0.8}100%{transform:translateY(-100vh) rotate(720deg);opacity:0}}
+
+  /* ── Confetti ── */
+  .confetti-piece{position:fixed;pointer-events:none;animation:confettiFall linear forwards}
+  @keyframes confettiFall{0%{transform:translateY(-10px) rotate(0deg);opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0}}
+
+  /* ── Image card shimmer ── */
+  .img-shimmer{background:linear-gradient(90deg,#1a1a1a 25%,#2a2a2a 50%,#1a1a1a 75%);background-size:200%;animation:shimmer 1.5s infinite}
+  @keyframes shimmer{0%{background-position:200%}100%{background-position:-200%}}
+
+  /* ── Tab bar ── */
+  .tab-btn{transition:all 0.25s ease;white-space:nowrap}
+  .tab-btn.active{background:rgba(255,255,255,0.15)!important;color:#fff!important}
+
+  /* ── Score ring ── */
+  .score-ring circle.progress{transition:stroke-dasharray 1s cubic-bezier(0.4,0,0.2,1)}
+
+  /* ── Glow effects ── */
+  .glow-green{box-shadow:0 0 20px rgba(61,170,110,0.4)}
+  .glow-red{box-shadow:0 0 20px rgba(212,98,42,0.4)}
+
+  /* ── Image match game ── */
+  .match-card{transition:all 0.25s cubic-bezier(0.34,1.56,0.64,1)}
+  .match-card:hover{transform:scale(1.04)}
+  .match-card.selected{transform:scale(1.06)}
+  .match-card.matched{animation:matchPop 0.4s cubic-bezier(0.34,1.56,0.64,1)}
+  @keyframes matchPop{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
+`;
+
+// ═══════════════════ HELPERS ═══════════════════
+function speakItalian(text, rate=0.82, onEnd) {
+  if(!window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang="it-IT"; u.rate=rate; u.pitch=1.05;
+  const v = window.speechSynthesis.getVoices().find(v=>v.lang.startsWith("it"));
+  if(v) u.voice=v;
+  if(onEnd) u.onend=onEnd;
+  window.speechSynthesis.speak(u);
+}
+function similarity(a,b){
+  a=a.toLowerCase().trim().replace(/[.,!?]/g,"");
+  b=b.toLowerCase().trim().replace(/[.,!?]/g,"");
+  if(a===b) return 100;
+  const aw=a.split(/\s+/), bw=b.split(/\s+/);
+  let m=0; aw.forEach(w=>{if(bw.some(x=>x.includes(w)||w.includes(x)))m++;});
+  return Math.round((m/Math.max(aw.length,bw.length))*100);
+}
+
+// ═══════════════════ CONFETTI ═══════════════════
+function Confetti(){
+  const pieces = Array.from({length:60},(_,i)=>({
+    id:i, x:Math.random()*100, delay:Math.random()*2,
+    dur:2.5+Math.random()*2, color:["#CE2B37","#009246","#fff","#FFD700","#4CAF50","#2196F3"][i%6],
+    size:6+Math.random()*8, rot:Math.random()*360
+  }));
+  return(
+    <div style={{position:"fixed",top:0,left:0,width:"100%",height:"100%",pointerEvents:"none",zIndex:9999}}>
+      {pieces.map(p=>(
+        <div key={p.id} className="confetti-piece"
+          style={{left:`${p.x}%`,top:0,width:p.size,height:p.size*0.6,background:p.color,
+            borderRadius:p.size>10?3:0,animationDuration:`${p.dur}s`,animationDelay:`${p.delay}s`,
+            transform:`rotate(${p.rot}deg)`}}/>
+      ))}
+    </div>
+  );
+}
+
+// ═══════════════════ IMAGE COMPONENT ═══════════════════
+function VocabImage({url,alt,style={}}){
+  const [loaded,setLoaded]=useState(false);
+  const [err,setErr]=useState(false);
+  if(!url||err) return null;
+  return(
+    <div style={{position:"relative",overflow:"hidden",...style}}>
+      {!loaded && <div className="img-shimmer" style={{position:"absolute",inset:0}}/>}
+      <img src={url} alt={alt} onLoad={()=>setLoaded(true)} onError={()=>setErr(true)}
+        style={{width:"100%",height:"100%",objectFit:"cover",transition:"opacity 0.5s",opacity:loaded?1:0}}/>
+    </div>
+  );
+}
+
+// ═══════════════════ PROGRESS BAR ═══════════════════
+function ProgressBar({value,max,color,h=5}){
+  return(
+    <div style={{background:"rgba(255,255,255,0.1)",borderRadius:10,height:h,overflow:"hidden"}}>
+      <div style={{width:`${Math.min(100,(value/Math.max(max,1))*100)}%`,height:"100%",background:color,
+        borderRadius:10,transition:"width 0.6s cubic-bezier(0.4,0,0.2,1)"}}/>
+    </div>
+  );
+}
+
+// ═══════════════════ BADGE ═══════════════════
+function Badge({children,color="#3DAA6E"}){
+  return <span style={{background:color+"28",color,border:`1px solid ${color}55`,borderRadius:20,
+    padding:"2px 10px",fontSize:11,fontFamily:"Lora,serif",letterSpacing:0.3}}>{children}</span>;
+}
+
+// ═══════════════════════════════════════════════
+// HOME SCREEN
+// ═══════════════════════════════════════════════
+function HomeScreen({onSelectLevel,progress}){
+  const a1Done=Object.keys(progress).filter(k=>k.startsWith("a1")).length;
+  const a2Done=Object.keys(progress).filter(k=>k.startsWith("a2")).length;
+  const a1T=curriculum.A1.modules.reduce((s,m)=>s+m.vocab.length,0);
+  const a2T=curriculum.A2.modules.reduce((s,m)=>s+m.vocab.length,0);
+  const total=a1T+a2T, done=a1Done+a2Done;
+
+  // Floating particles
+  const particles=["🇮🇹","🍕","☕","🏛️","🎭","🌹","⚓","🎨","🍷","🌊"];
+
+  return(
+    <div style={{minHeight:"100vh",background:"#0D0D0D",position:"relative",overflow:"hidden"}}>
+      <style>{STYLES}</style>
+      {/* Animated particle BG */}
+      {particles.map((p,i)=>(
+        <div key={i} className="particle" style={{
+          left:`${5+i*9}%`,bottom:"-5%",fontSize:16+Math.random()*14,
+          animationDuration:`${12+i*2.3}s`,animationDelay:`${i*1.4}s`,
+          opacity:0.18+i*0.03
+        }}>{p}</div>
+      ))}
+      {/* Gradient mesh BG */}
+      <div style={{position:"absolute",inset:0,background:"radial-gradient(ellipse at 20% 10%, #1B5E3B22 0%, transparent 50%), radial-gradient(ellipse at 80% 90%, #6B2D0022 0%, transparent 50%)",pointerEvents:"none"}}/>
+
+      {/* Hero */}
+      <div className="page-enter" style={{position:"relative",padding:"56px 24px 36px",textAlign:"center",maxWidth:480,margin:"0 auto"}}>
+        <div style={{fontSize:72,marginBottom:8,filter:"drop-shadow(0 8px 24px rgba(0,0,0,0.5))"}}>🇮🇹</div>
+        <h1 style={{fontFamily:"Playfair Display,serif",color:"#F5EDD8",fontSize:34,fontWeight:900,letterSpacing:-0.5,lineHeight:1.1,marginBottom:6}}>
+          Italiano Ufficiale
+        </h1>
+        <p style={{color:"rgba(245,237,216,0.5)",fontSize:12,letterSpacing:1.5,textTransform:"uppercase",marginBottom:4}}>
+          QCER · Ministero dell'Istruzione
+        </p>
+        <p style={{color:"rgba(245,237,216,0.35)",fontSize:11,marginBottom:36}}>A1 & A2 · CEFR Official Curriculum</p>
+
+        {/* Overall progress ring */}
+        <div style={{position:"relative",width:120,height:120,margin:"0 auto 28px"}}>
+          <svg width="120" height="120" style={{transform:"rotate(-90deg)"}}>
+            <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="8"/>
+            <circle cx="60" cy="60" r="52" fill="none" stroke="#3DAA6E" strokeWidth="8"
+              strokeDasharray={`${(done/total)*326.7} 326.7`} strokeLinecap="round"
+              style={{transition:"stroke-dasharray 1s ease"}}/>
+          </svg>
+          <div style={{position:"absolute",top:"50%",left:"50%",transform:"translate(-50%,-50%)",textAlign:"center"}}>
+            <div style={{fontFamily:"Playfair Display",fontSize:28,fontWeight:900,color:"#F5EDD8"}}>{Math.round((done/total)*100)||0}%</div>
+            <div style={{fontSize:10,color:"rgba(245,237,216,0.45)",letterSpacing:0.5}}>COMPLETE</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Level cards */}
+      <div className="stagger" style={{padding:"0 20px 32px",maxWidth:480,margin:"0 auto"}}>
+        {[
+          {lv:"A1",data:curriculum.A1,done:a1Done,total:a1T},
+          {lv:"A2",data:curriculum.A2,done:a2Done,total:a2T},
+        ].map(({lv,data,done,total})=>(
+          <div key={lv} onClick={()=>onSelectLevel(lv)} className="btn"
+            style={{background:"rgba(255,255,255,0.04)",backdropFilter:"blur(12px)",border:"1px solid rgba(255,255,255,0.1)",
+              borderRadius:24,marginBottom:16,overflow:"hidden",cursor:"pointer"}}>
+            {/* Hero image */}
+            <div style={{height:140,position:"relative",overflow:"hidden"}}>
+              <img src={IMG[`hero_${lv.toLowerCase()}_m1`]} alt={lv}
+                style={{width:"100%",height:"100%",objectFit:"cover",transition:"transform 0.6s ease"}}
+                onMouseEnter={e=>e.target.style.transform="scale(1.05)"}
+                onMouseLeave={e=>e.target.style.transform="scale(1)"}/>
+              <div style={{position:"absolute",inset:0,background:`linear-gradient(to right, ${data.color}EE 0%, ${data.color}88 50%, transparent 100%)`}}/>
+              <div style={{position:"absolute",top:16,left:20}}>
+                <div style={{fontFamily:"Playfair Display",color:"#fff",fontSize:28,fontWeight:900}}>{lv}</div>
+                <div style={{color:"rgba(255,255,255,0.8)",fontSize:12,marginTop:2}}>{data.subtitle}</div>
+              </div>
+              <div style={{position:"absolute",bottom:12,right:16,background:"rgba(0,0,0,0.5)",borderRadius:20,padding:"4px 12px",fontSize:11,color:"#fff"}}>
+                {data.modules.length} modules
+              </div>
+            </div>
+            <div style={{padding:"14px 20px 18px"}}>
+              <p style={{fontSize:12,color:"rgba(245,237,216,0.5)",marginBottom:12,fontStyle:"italic"}}>{data.description}</p>
+              <div style={{display:"flex",gap:8,marginBottom:10,flexWrap:"wrap"}}>
+                <Badge color={data.accent}>{total} phrases</Badge>
+                <Badge color={data.accent}>{done} learned</Badge>
+              </div>
+              <ProgressBar value={done} max={total} color={data.accent} h={6}/>
+              <div style={{fontSize:10,color:"rgba(245,237,216,0.3)",marginTop:6,textAlign:"right"}}>{done}/{total}</div>
+            </div>
+          </div>
+        ))}
+
+        {/* Stats bar */}
+        <div style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.08)",borderRadius:20,padding:"18px 20px",display:"flex",justifyContent:"space-around"}}>
+          {[["📚",done,"Learned"],["🎯",`${Math.round((done/total)*100)||0}%`,"Progress"],["⭐",curriculum.A1.modules.length+curriculum.A2.modules.length,"Modules"]].map(([e,v,l])=>(
+            <div key={l} style={{textAlign:"center"}}>
+              <div style={{fontSize:20,marginBottom:4}}>{e}</div>
+              <div style={{fontFamily:"Playfair Display",color:"#F5EDD8",fontSize:20,fontWeight:700}}>{v}</div>
+              <div style={{fontSize:10,color:"rgba(245,237,216,0.4)"}}>{l}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════
+// LEVEL SCREEN
+// ═══════════════════════════════════════════════
+function LevelScreen({level,onBack,onSelectModule,onTest,progress}){
+  const data=curriculum[level];
+  const totalPhrases=data.modules.reduce((s,m)=>s+m.vocab.length,0);
+  const learnedPhrases=Object.keys(progress).filter(k=>k.startsWith(level.toLowerCase()+"_")).length;
+  return(
+    <div style={{minHeight:"100vh",background:"#0D0D0D"}}>
+      <style>{STYLES}</style>
+      {/* Hero banner */}
+      <div style={{position:"relative",height:200,overflow:"hidden"}}>
+        <img src={IMG[`hero_${level.toLowerCase()}_m1`]} alt={level} style={{width:"100%",height:"100%",objectFit:"cover"}}/>
+        <div style={{position:"absolute",inset:0,background:`linear-gradient(to bottom, transparent 0%, #0D0D0D 100%), linear-gradient(135deg, ${data.color}CC 0%, transparent 60%)`}}/>
+        <button onClick={onBack} className="btn" style={{position:"absolute",top:16,left:16,background:"rgba(0,0,0,0.5)",backdropFilter:"blur(8px)",border:"1px solid rgba(255,255,255,0.2)",color:"#fff",borderRadius:12,padding:"7px 14px",fontSize:13,cursor:"pointer",fontFamily:"Lora,serif"}}>← Back</button>
+        <div style={{position:"absolute",bottom:20,left:20}}>
+          <div style={{fontFamily:"Playfair Display",color:"#fff",fontSize:28,fontWeight:900}}>{data.label}</div>
+          <div style={{color:"rgba(255,255,255,0.65)",fontSize:12}}>{data.subtitle}</div>
+        </div>
+      </div>
+
+      <div style={{padding:"20px 16px",maxWidth:520,margin:"0 auto"}}>
+        {/* Progress */}
+        <div className="page-enter" style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.08)",borderRadius:16,padding:"16px 20px",marginBottom:20}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
+            <span style={{color:"rgba(245,237,216,0.7)",fontSize:12}}>Level Progress</span>
+            <span style={{fontFamily:"Playfair Display",color:data.accent,fontWeight:700}}>{learnedPhrases}/{totalPhrases}</span>
+          </div>
+          <ProgressBar value={learnedPhrases} max={totalPhrases} color={data.accent} h={8}/>
+        </div>
+
+        {/* Module cards */}
+        <div className="stagger">
+          {data.modules.map((mod,i)=>{
+            const learned=mod.vocab.filter((_,vi)=>progress[`${level.toLowerCase()}_${mod.id}_${vi}`]).length;
+            const heroUrl=IMG[`hero_${level.toLowerCase()}_${mod.id.split("_").slice(-1)[0]}`]||IMG[`hero_${level.toLowerCase()}_m1`];
+            return(
+              <div key={mod.id} onClick={()=>onSelectModule(mod)} className="btn"
+                style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.08)",borderRadius:20,marginBottom:12,overflow:"hidden",cursor:"pointer"}}>
+                <div style={{display:"flex",gap:0}}>
+                  {/* Mini image */}
+                  <div style={{width:90,height:90,flexShrink:0,overflow:"hidden",position:"relative"}}>
+                    <img src={heroUrl} alt={mod.title} style={{width:"100%",height:"100%",objectFit:"cover"}}/>
+                    <div style={{position:"absolute",inset:0,background:"rgba(0,0,0,0.3)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:28}}>{mod.icon}</div>
+                  </div>
+                  <div style={{flex:1,padding:"12px 14px"}}>
+                    <div style={{fontFamily:"Playfair Display",color:"#F5EDD8",fontSize:14,fontWeight:700,marginBottom:2}}>{mod.title}</div>
+                    <div style={{fontSize:11,color:"rgba(245,237,216,0.45)",fontStyle:"italic",marginBottom:8}}>{mod.subtitle}</div>
+                    <div style={{display:"flex",gap:6,marginBottom:6}}>
+                      <Badge color={data.accent}>{mod.vocab.length} words</Badge>
+                      <Badge color={data.accent}>{mod.exercises.length} exercises</Badge>
+                    </div>
+                    <ProgressBar value={learned} max={mod.vocab.length} color={data.accent} h={4}/>
+                  </div>
+                  <div style={{display:"flex",alignItems:"center",paddingRight:14,color:data.accent,fontSize:18}}>›</div>
+                </div>
+              </div>
+            );
+          })}
+
+          {/* Final test button */}
+          <div onClick={onTest} className="btn"
+            style={{background:`linear-gradient(135deg,${data.color},${data.accent})`,borderRadius:20,padding:"18px 20px",display:"flex",alignItems:"center",gap:16,marginTop:4,cursor:"pointer",boxShadow:`0 8px 32px ${data.color}55`}}>
+            <div style={{fontSize:32}}>🎓</div>
+            <div>
+              <div style={{fontFamily:"Playfair Display",color:"#fff",fontSize:17,fontWeight:700}}>Final Certification Test</div>
+              <div style={{fontSize:12,color:"rgba(255,255,255,0.7)",marginTop:2}}>10 questions · Official CEFR {level} style</div>
+            </div>
+            <div style={{marginLeft:"auto",color:"rgba(255,255,255,0.8)",fontSize:22}}>›</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════
+// IMAGE MATCH MINI-GAME
+// ═══════════════════════════════════════════════
+function ImageMatchGame({mod,data}){
+  const withImages=mod.vocab.filter(v=>IMG[v.it]);
+  const pool=withImages.length>=4?withImages:mod.vocab.slice(0,6);
+
+  const makeRound=useCallback(()=>{
+    const shuffled=[...pool].sort(()=>Math.random()-0.5).slice(0,Math.min(4,pool.length));
+    const italianWords=[...shuffled].sort(()=>Math.random()-0.5);
+    const englishWords=[...shuffled].sort(()=>Math.random()-0.5);
+    return{words:shuffled,italianWords,englishWords};
+  },[pool]);
+
+  const [round,setRound]=useState(()=>makeRound());
+  const [selIT,setSelIT]=useState(null);
+  const [selEN,setSelEN]=useState(null);
+  const [matched,setMatched]=useState([]);
+  const [wrong,setWrong]=useState([]);
+  const [score,setScore]=useState(0);
+  const [total,setTotal]=useState(0);
+  const [complete,setComplete]=useState(false);
+
+  useEffect(()=>{
+    if(selIT&&selEN){
+      if(selIT===selEN){
+        setMatched(m=>[...m,selIT]);
+        setScore(s=>s+1); setTotal(t=>t+1);
+        setSelIT(null); setSelEN(null);
+        if(matched.length+1>=round.words.length) setTimeout(()=>setComplete(true),600);
+      } else {
+        setWrong([selIT,selEN]); setTotal(t=>t+1);
+        setTimeout(()=>{setWrong([]);setSelIT(null);setSelEN(null);},900);
+      }
+    }
+  },[selIT,selEN,matched,round]);
+
+  const reset=()=>{
+    setRound(makeRound()); setSelIT(null); setSelEN(null);
+    setMatched([]); setWrong([]); setComplete(false);
+  };
+
+  if(complete) return(
+    <div className="fade-up" style={{textAlign:"center",padding:"32px 16px"}}>
+      <div style={{fontSize:56,marginBottom:12}}>🎊</div>
+      <div style={{fontFamily:"Playfair Display",color:"#F5EDD8",fontSize:22,marginBottom:8}}>Perfetto!</div>
+      <div style={{color:"rgba(245,237,216,0.6)",fontSize:14,marginBottom:24}}>Score: {score}/{total}</div>
+      <button onClick={reset} className="btn"
+        style={{background:`linear-gradient(135deg,${data.color},${data.accent})`,color:"#fff",border:"none",
+          borderRadius:14,padding:"14px 32px",fontSize:14,cursor:"pointer",fontFamily:"Lora,serif",fontWeight:"bold"}}>
+        Play Again 🎯
+      </button>
+    </div>
+  );
+
+  return(
+    <div className="fade-up">
+      <div style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:14,padding:"12px 16px",marginBottom:16,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <div style={{fontFamily:"Playfair Display",color:data.accent,fontSize:15,fontWeight:700}}>🎮 Image Match</div>
+        <Badge color={data.accent}>{matched.length}/{round.words.length} matched</Badge>
+      </div>
+      <p style={{fontSize:12,color:"rgba(245,237,216,0.45)",marginBottom:20,textAlign:"center"}}>
+        Tap an Italian word, then its English match
+      </p>
+
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:20}}>
+        {/* Italian side */}
+        <div>
+          <div style={{fontSize:11,color:"rgba(245,237,216,0.4)",marginBottom:8,textAlign:"center",letterSpacing:1,textTransform:"uppercase"}}>Italiano</div>
+          {round.italianWords.map((v,i)=>{
+            const isMatched=matched.includes(v.it);
+            const isSelected=selIT===v.it;
+            const isWrong=wrong.includes(v.it);
+            const imgUrl=IMG[v.it];
+            return(
+              <div key={i} onClick={()=>!isMatched&&setSelIT(v.it)} className="match-card"
+                style={{marginBottom:8,borderRadius:14,overflow:"hidden",border:`2px solid ${isWrong?"#EF5350":isMatched?"#4CAF50":isSelected?data.accent:"rgba(255,255,255,0.1)"}`,
+                  background:isMatched?"#4CAF5022":isWrong?"#EF535022":isSelected?data.color+"33":"rgba(255,255,255,0.04)",
+                  cursor:isMatched?"default":"pointer",opacity:isMatched?0.6:1,transition:"all 0.25s"}}>
+                {imgUrl&&<div style={{height:72,overflow:"hidden"}}>
+                  <img src={imgUrl} alt={v.it} style={{width:"100%",height:"100%",objectFit:"cover",filter:isMatched?"grayscale(1)":"none",transition:"filter 0.3s"}}/>
+                </div>}
+                <div style={{padding:"8px 10px",textAlign:"center"}}>
+                  <div style={{fontFamily:"Playfair Display",color:isMatched?"#4CAF50":isSelected?data.accent:"#F5EDD8",fontSize:13,fontWeight:700}}>{v.it}</div>
+                  {isMatched&&<div style={{fontSize:10,color:"#4CAF50",marginTop:2}}>✓</div>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        {/* English side */}
+        <div>
+          <div style={{fontSize:11,color:"rgba(245,237,216,0.4)",marginBottom:8,textAlign:"center",letterSpacing:1,textTransform:"uppercase"}}>English</div>
+          {round.englishWords.map((v,i)=>{
+            const isMatched=matched.includes(v.it);
+            const isSelected=selEN===v.it;
+            const isWrong=wrong.includes(v.it);
+            return(
+              <div key={i} onClick={()=>!isMatched&&selIT&&setSelEN(v.it)} className="match-card"
+                style={{marginBottom:8,borderRadius:14,overflow:"hidden",
+                  border:`2px solid ${isWrong?"#EF5350":isMatched?"#4CAF50":isSelected?data.accent:"rgba(255,255,255,0.1)"}`,
+                  background:isMatched?"#4CAF5022":isWrong?"#EF535022":isSelected?data.color+"33":"rgba(255,255,255,0.04)",
+                  cursor:isMatched?"default":selIT?"pointer":"not-allowed",opacity:isMatched?0.6:(!selIT?0.5:1),
+                  padding:"14px 12px",minHeight:imgUrl=>IMG[v.it]?112:52,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",transition:"all 0.25s"}}>
+                <div style={{fontSize:24,marginBottom:4}}>{["🍕","☕","🍷","🐟","🧀","🥩","🥗","🍎","🚂","✈️","🚗","🏥","👗","👟","👔"][i%15]}</div>
+                <div style={{color:isMatched?"#4CAF50":isSelected?data.accent:"rgba(245,237,216,0.85)",fontSize:12,textAlign:"center",lineHeight:1.3}}>{v.en}</div>
+                {isMatched&&<div style={{fontSize:10,color:"#4CAF50",marginTop:2}}>✓</div>}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {score>0&&<div style={{textAlign:"center",fontSize:12,color:"rgba(245,237,216,0.4)"}}>Session score: {score}/{total}</div>}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════
+// LISTENING TAB
+// ═══════════════════════════════════════════════
+function ListeningTab({mod,data}){
+  const vocab=mod.vocab;
+  const [qIdx,setQIdx]=useState(0);
+  const [phase,setPhase]=useState("ready");
+  const [selected,setSelected]=useState(null);
+  const [score,setScore]=useState({correct:0,total:0});
+  const [playCount,setPlayCount]=useState(0);
+  const [isSpeaking,setIsSpeaking]=useState(false);
+  const [options,setOptions]=useState([]);
+
+  const buildOpts=useCallback((idx)=>{
+    const correct=vocab[idx];
+    const pool=vocab.filter((_,i)=>i!==idx);
+    const wrongs=[...pool].sort(()=>Math.random()-0.5).slice(0,3);
+    return [...wrongs,correct].sort(()=>Math.random()-0.5);
+  },[vocab]);
+
+  useEffect(()=>{
+    setOptions(buildOpts(qIdx));
+    setPhase("ready"); setSelected(null); setPlayCount(0); setIsSpeaking(false);
+    window.speechSynthesis?.cancel();
+  },[qIdx,buildOpts]);
+
+  const playAudio=()=>{
+    setIsSpeaking(true); setPhase("playing");
+    speakItalian(vocab[qIdx].it,0.78,()=>setIsSpeaking(false));
+    setPlayCount(c=>c+1);
+  };
+
+  const handleSelect=(opt)=>{
+    if(phase==="answered"||playCount===0) return;
+    setSelected(opt); setPhase("answered");
+    if(opt.it===vocab[qIdx].it) setScore(s=>({...s,correct:s.correct+1,total:s.total+1}));
+    else setScore(s=>({...s,total:s.total+1}));
+  };
+
+  const curr=vocab[qIdx];
+  const imgUrl=IMG[curr.it];
+
+  return(
+    <div className="slide-left">
+      <div style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:14,padding:"14px 16px",marginBottom:16,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <div style={{fontFamily:"Playfair Display",color:data.accent,fontSize:15,fontWeight:700}}>🎧 Listening</div>
+        {score.total>0&&<Badge color={data.accent}>{score.correct}/{score.total}</Badge>}
+      </div>
+
+      {/* Big play card */}
+      <div style={{background:`linear-gradient(135deg,${data.color}22,${data.accent}11)`,border:`1.5px solid ${data.color}44`,borderRadius:24,overflow:"hidden",marginBottom:16}}>
+        {imgUrl&&<div style={{height:160,overflow:"hidden",position:"relative"}}>
+          <img src={imgUrl} alt={curr.it} style={{width:"100%",height:"100%",objectFit:"cover",filter:"brightness(0.7)"}}/>
+          <div style={{position:"absolute",inset:0,background:"linear-gradient(to bottom,transparent 40%,rgba(0,0,0,0.8))"}}/>
+          <div style={{position:"absolute",bottom:12,left:16,color:"rgba(255,255,255,0.5)",fontSize:12,fontStyle:"italic"}}>{phase==="answered"?`"${curr.it}"`:phase==="ready"?"Press play to hear...":"Listening..."}</div>
+        </div>}
+        <div style={{padding:"24px",textAlign:"center"}}>
+          <button onClick={playAudio} className={`btn ${isSpeaking?"speaker-active":""}`}
+            style={{width:80,height:80,borderRadius:"50%",background:isSpeaking?data.accent:data.color,border:"none",
+              fontSize:32,cursor:"pointer",boxShadow:`0 4px 20px ${data.color}55`,display:"flex",
+              alignItems:"center",justifyContent:"center",margin:"0 auto 14px",transition:"background 0.3s"}}>
+            🔊
+          </button>
+          <div style={{fontSize:12,color:"rgba(245,237,216,0.5)"}}>
+            {playCount===0?"Tap to hear the Italian word":`Played ${playCount}× — tap to replay`}
+          </div>
+          {phase==="answered"&&(
+            <div className="fade-up" style={{marginTop:14,padding:"10px 20px",borderRadius:12,
+              background:selected?.it===curr.it?"#4CAF5022":"#EF535022",
+              border:`1px solid ${selected?.it===curr.it?"#4CAF50":"#EF5350"}`,
+              color:selected?.it===curr.it?"#4CAF50":"#EF5350",fontWeight:"bold",fontSize:14}}>
+              {selected?.it===curr.it?`✓ Correct! "${curr.it}" = ${curr.en}`:`✗ It was "${curr.it}" — ${curr.en}`}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Options */}
+      {playCount===0&&<p style={{textAlign:"center",fontSize:12,color:"rgba(245,237,216,0.3)",marginBottom:12}}>👆 Press play first</p>}
+      <div className="stagger">
+        {options.map((opt,i)=>{
+          let bg="rgba(255,255,255,0.04)",border="rgba(255,255,255,0.1)",col="rgba(245,237,216,0.85)";
+          if(phase==="answered"){
+            if(opt.it===curr.it){bg="#4CAF5022";border="#4CAF50";col="#4CAF50";}
+            else if(opt===selected){bg="#EF535022";border="#EF5350";col="#EF5350";}
+          } else if(opt===selected){bg=data.color+"33";border=data.color;col="#fff";}
+          return(
+            <div key={i} onClick={()=>handleSelect(opt)}
+              style={{background:bg,border:`2px solid ${border}`,borderRadius:14,padding:"14px 18px",
+                marginBottom:8,cursor:phase==="answered"?"default":playCount>0?"pointer":"not-allowed",
+                color:col,fontSize:14,transition:"all 0.2s",opacity:playCount===0?0.4:1,
+                fontWeight:phase==="answered"&&opt.it===curr.it?"bold":"normal"}}>
+              {phase==="answered"&&opt.it===curr.it?"✓ ":phase==="answered"&&opt===selected?"✗ ":""}{opt.en}
+            </div>
+          );
+        })}
+      </div>
+      {phase==="answered"&&(
+        <button onClick={()=>setQIdx(i=>(i+1)%vocab.length)} className="btn"
+          style={{width:"100%",background:`linear-gradient(135deg,${data.color},${data.accent})`,color:"#fff",
+            border:"none",borderRadius:14,padding:"14px",fontSize:14,cursor:"pointer",
+            fontFamily:"Lora,serif",fontWeight:"bold",marginTop:8}}>
+          Next Word →
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════
+// SPEAKING TAB
+// ═══════════════════════════════════════════════
+function SpeakingTab({mod,data}){
+  const vocab=mod.vocab;
+  const [qIdx,setQIdx]=useState(0);
+  const [phase,setPhase]=useState("idle");
+  const [transcript,setTranscript]=useState("");
+  const [score,setScore]=useState(null);
+  const [session,setSession]=useState({correct:0,total:0});
+  const [isSupported,setIsSupported]=useState(true);
+  const [isSpeaking,setIsSpeaking]=useState(false);
+  const recRef=useRef(null);
+  const curr=vocab[qIdx];
+  const imgUrl=IMG[curr.it];
+
+  useEffect(()=>{
+    const SRC=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SRC){setIsSupported(false);return;}
+    const r=new SRC();
+    r.lang="it-IT"; r.continuous=false; r.interimResults=true; r.maxAlternatives=3;
+    r.onresult=(e)=>{
+      const best=Array.from(e.results).map(r=>r[0].transcript).join(" ");
+      setTranscript(best);
+      if(e.results[0].isFinal){
+        const alts=[]; for(let i=0;i<e.results[0].length;i++) alts.push(e.results[0][i].transcript);
+        const sc=Math.max(...alts.map(t=>similarity(t,curr.it)));
+        setScore(sc); setPhase("result");
+        setSession(s=>({correct:s.correct+(sc>=60?1:0),total:s.total+1}));
+      }
+    };
+    r.onerror=()=>{setPhase("result");setScore(0);setTranscript("No speech detected");setSession(s=>({...s,total:s.total+1}));};
+    recRef.current=r;
+  },[qIdx,vocab,curr]);
+
+  const playDemo=()=>{setIsSpeaking(true);speakItalian(curr.it,0.72,()=>setIsSpeaking(false));};
+  const startListen=()=>{window.speechSynthesis?.cancel();setTranscript("");setScore(null);setPhase("listening");try{recRef.current?.start();}catch(e){}};
+  const stopListen=()=>{try{recRef.current?.stop();}catch(e){}};
+  const next=()=>{window.speechSynthesis?.cancel();setQIdx(i=>(i+1)%vocab.length);setPhase("idle");setTranscript("");setScore(null);};
+  const retry=()=>{setPhase("idle");setTranscript("");setScore(null);};
+
+  const scoreColor=score===null?data.color:score>=80?"#4CAF50":score>=60?"#FFA726":"#EF5350";
+  const scoreLabel=score===null?"":score>=80?"Eccellente! 🌟":score>=60?"Bene! 👍":score>=40?"Continua 💪":"Riprova 🔄";
+
+  if(!isSupported) return(
+    <div className="slide-left">
+      <div style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:20,padding:"28px 24px",textAlign:"center"}}>
+        <div style={{fontSize:48,marginBottom:12}}>🎤</div>
+        <div style={{fontFamily:"Playfair Display",color:"#F5EDD8",fontSize:16,marginBottom:10}}>Microphone Not Available</div>
+        <p style={{fontSize:12,color:"rgba(245,237,216,0.5)",lineHeight:1.6}}>Use Chrome or Edge for speech recognition. Meanwhile, practice by reading aloud from the Vocabulary tab.</p>
+      </div>
+    </div>
+  );
+
+  return(
+    <div className="slide-left">
+      <div style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:14,padding:"14px 16px",marginBottom:16,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <div style={{fontFamily:"Playfair Display",color:data.accent,fontSize:15,fontWeight:700}}>🎤 Speaking</div>
+        {session.total>0&&<Badge color={data.accent}>{session.correct}/{session.total}</Badge>}
+      </div>
+
+      {/* Target word card with image */}
+      <div style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:24,overflow:"hidden",marginBottom:16}}>
+        {imgUrl&&<div style={{height:150,overflow:"hidden",position:"relative"}}>
+          <img src={imgUrl} alt={curr.it} style={{width:"100%",height:"100%",objectFit:"cover",filter:"brightness(0.65)"}}/>
+          <div style={{position:"absolute",inset:0,background:"linear-gradient(to bottom,transparent 30%,rgba(0,0,0,0.85))"}}/>
+          <div style={{position:"absolute",bottom:14,left:0,right:0,textAlign:"center"}}>
+            <div style={{fontFamily:"Playfair Display",color:"#fff",fontSize:26,fontWeight:700,textShadow:"0 2px 12px rgba(0,0,0,0.8)"}}>{curr.it}</div>
+          </div>
+        </div>}
+        {!imgUrl&&(
+          <div style={{padding:"24px",textAlign:"center"}}>
+            <div style={{fontFamily:"Playfair Display",color:data.accent,fontSize:28,fontWeight:700,marginBottom:6}}>{curr.it}</div>
+          </div>
+        )}
+        <div style={{padding:imgUrl?"14px 20px 18px":"0 20px 18px",textAlign:"center"}}>
+          <div style={{fontSize:12,color:"rgba(245,237,216,0.45)",fontStyle:"italic",marginBottom:4}}>[{curr.pron}]</div>
+          <div style={{fontSize:13,color:"rgba(245,237,216,0.6)",marginBottom:14}}>{curr.en}</div>
+          <div style={{background:"rgba(255,255,255,0.04)",borderRadius:10,padding:"8px 14px",fontSize:12,color:"rgba(245,237,216,0.45)",fontStyle:"italic",marginBottom:14}}>💬 {curr.ex}</div>
+          <button onClick={playDemo} disabled={isSpeaking} className="btn"
+            style={{background:isSpeaking?"rgba(255,255,255,0.08)":data.color+"44",border:`1px solid ${data.color}66`,
+              color:data.accent,borderRadius:12,padding:"9px 20px",fontSize:12,cursor:isSpeaking?"default":"pointer",fontFamily:"Lora,serif"}}>
+            {isSpeaking?"🔊 Playing...":"🔊 Hear pronunciation"}
+          </button>
+        </div>
+      </div>
+
+      {/* Mic area */}
+      {phase==="idle"&&(
+        <div className="fade-up" style={{textAlign:"center",marginBottom:16}}>
+          <button onClick={startListen} className="btn"
+            style={{width:96,height:96,borderRadius:"50%",background:`linear-gradient(135deg,${data.color},${data.accent})`,
+              border:"none",fontSize:38,cursor:"pointer",boxShadow:`0 4px 24px ${data.color}55`,
+              display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 12px"}}>🎤</button>
+          <p style={{fontSize:13,color:"rgba(245,237,216,0.5)"}}>Tap and speak in Italian</p>
+        </div>
+      )}
+
+      {phase==="listening"&&(
+        <div className="fade-up" style={{textAlign:"center",marginBottom:16}}>
+          <button onClick={stopListen} className="btn mic-active"
+            style={{width:96,height:96,borderRadius:"50%",background:"#EF5350",border:"none",
+              fontSize:38,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 12px"}}>⏹</button>
+          <p style={{fontSize:13,color:"#EF5350",fontWeight:"bold"}}>🔴 Listening... speak now!</p>
+          {transcript&&<p style={{fontSize:12,color:"rgba(245,237,216,0.4)",marginTop:8,fontStyle:"italic"}}>Hearing: "{transcript}"</p>}
+        </div>
+      )}
+
+      {phase==="result"&&score!==null&&(
+        <div className="fade-up">
+          <div style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${scoreColor}44`,borderRadius:20,padding:"24px",marginBottom:14,textAlign:"center"}}>
+            <div style={{position:"relative",width:100,height:100,margin:"0 auto 12px"}}>
+              <svg width="100" height="100" style={{transform:"rotate(-90deg)"}}>
+                <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="7"/>
+                <circle cx="50" cy="50" r="44" fill="none" stroke={scoreColor} strokeWidth="7"
+                  strokeDasharray={`${(score/100)*276.5} 276.5`} strokeLinecap="round"
+                  style={{transition:"stroke-dasharray 0.9s cubic-bezier(0.4,0,0.2,1)"}}/>
+              </svg>
+              <div style={{position:"absolute",top:"50%",left:"50%",transform:"translate(-50%,-50%)",textAlign:"center"}}>
+                <div style={{fontFamily:"Playfair Display",fontSize:24,fontWeight:900,color:scoreColor}}>{score}%</div>
+              </div>
+            </div>
+            <div style={{fontFamily:"Playfair Display",fontSize:16,color:scoreColor,marginBottom:10}}>{scoreLabel}</div>
+            {transcript&&<div style={{background:"rgba(255,255,255,0.04)",borderRadius:10,padding:"10px 16px",fontSize:12,color:"rgba(245,237,216,0.6)",lineHeight:1.6}}>
+              <span style={{color:"rgba(245,237,216,0.35)"}}>You said: </span><em>"{transcript}"</em><br/>
+              <span style={{color:"rgba(245,237,216,0.35)"}}>Target: </span><strong style={{color:data.accent}}>"{curr.it}"</strong>
+            </div>}
+            {score<60&&<p style={{fontSize:11,color:"rgba(245,237,216,0.35)",marginTop:8}}>💡 Pronunciation: [{curr.pron}] — listen and try again!</p>}
+          </div>
+          <div style={{display:"flex",gap:10}}>
+            <button onClick={retry} className="btn" style={{flex:1,background:"rgba(255,255,255,0.06)",border:`1px solid ${data.color}55`,color:data.accent,borderRadius:14,padding:"13px",fontSize:13,cursor:"pointer",fontFamily:"Lora,serif"}}>🔄 Retry</button>
+            <button onClick={next} className="btn" style={{flex:2,background:`linear-gradient(135deg,${data.color},${data.accent})`,color:"#fff",border:"none",borderRadius:14,padding:"13px",fontSize:13,cursor:"pointer",fontFamily:"Lora,serif",fontWeight:"bold"}}>Next →</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════
+// MODULE SCREEN
+// ═══════════════════════════════════════════════
+function ModuleScreen({level,module:mod,onBack,progress,setProgress}){
+  const data=curriculum[level];
+  const [tab,setTab]=useState("vocab");
+  const [cardIdx,setCardIdx]=useState(0);
+  const [flipped,setFlipped]=useState(false);
+  const [exIdx,setExIdx]=useState(0);
+  const [fillAns,setFillAns]=useState("");
+  const [selected,setSelected]=useState(null);
+  const [checked,setChecked]=useState(false);
+  const [exScore,setExScore]=useState({correct:0,total:0,done:[]});
+  const [isSpeaking,setIsSpeaking]=useState(false);
+
+  const markVocab=(vi)=>setProgress(p=>({...p,[`${level.toLowerCase()}_${mod.id}_${vi}`]:true}));
+  const learned=mod.vocab.filter((_,vi)=>progress[`${level.toLowerCase()}_${mod.id}_${vi}`]).length;
+  const ex=mod.exercises[exIdx];
+  const isCorrect=()=>{
+    if(ex.type==="choice") return selected===ex.a;
+    return fillAns.trim().toLowerCase()===ex.a.toLowerCase();
+  };
+  const handleCheck=()=>{
+    if(checked) return; setChecked(true);
+    if(isCorrect()) setExScore(s=>({...s,correct:s.correct+1,total:s.total+1,done:[...s.done,exIdx]}));
+    else setExScore(s=>({...s,total:s.total+1,done:[...s.done,exIdx]}));
+  };
+  const nextEx=()=>{
+    if(exIdx+1<mod.exercises.length){setExIdx(i=>i+1);setSelected(null);setFillAns("");setChecked(false);}
+    else{setExIdx(0);setSelected(null);setFillAns("");setChecked(false);setExScore({correct:0,total:0,done:[]});}
+  };
+  const heroUrl=IMG[`hero_${level.toLowerCase()}_${mod.id.split("m")[1]||"1"}`]||IMG[`hero_${level.toLowerCase()}_m1`];
+  const currVocab=mod.vocab[cardIdx];
+  const vocabImg=IMG[currVocab.it];
+
+  const tabs=[["vocab","📖","Vocab"],["grammar","📐","Grammar"],["exercises","✏️","Practice"],["match","🎮","Match"],["listening","🎧","Listen"],["speaking","🎤","Speak"]];
+
+  return(
+    <div style={{minHeight:"100vh",background:"#0D0D0D"}}>
+      <style>{STYLES}</style>
+      {/* Hero */}
+      <div style={{position:"relative",height:180,overflow:"hidden"}}>
+        <img src={heroUrl} alt={mod.title} style={{width:"100%",height:"100%",objectFit:"cover"}}/>
+        <div style={{position:"absolute",inset:0,background:`linear-gradient(to bottom, transparent 0%, #0D0D0D 100%), linear-gradient(135deg,${data.color}CC 0%,transparent 55%)`}}/>
+        <button onClick={onBack} className="btn" style={{position:"absolute",top:14,left:14,background:"rgba(0,0,0,0.55)",backdropFilter:"blur(8px)",border:"1px solid rgba(255,255,255,0.15)",color:"#fff",borderRadius:10,padding:"6px 12px",fontSize:12,cursor:"pointer",fontFamily:"Lora,serif"}}>← {level}</button>
+        <div style={{position:"absolute",bottom:16,left:16}}>
+          <div style={{display:"flex",alignItems:"center",gap:10}}>
+            <span style={{fontSize:26}}>{mod.icon}</span>
+            <div>
+              <div style={{fontFamily:"Playfair Display",color:"#fff",fontSize:18,fontWeight:700}}>{mod.title}</div>
+              <div style={{color:"rgba(255,255,255,0.6)",fontSize:11,fontStyle:"italic"}}>{mod.subtitle}</div>
+            </div>
+          </div>
+        </div>
+        <div style={{position:"absolute",bottom:18,right:16,textAlign:"right"}}>
+          <div style={{color:data.accent,fontFamily:"Playfair Display",fontSize:18,fontWeight:700}}>{learned}/{mod.vocab.length}</div>
+          <div style={{color:"rgba(255,255,255,0.4)",fontSize:10}}>learned</div>
+        </div>
+      </div>
+
+      {/* Tab bar */}
+      <div style={{display:"flex",overflowX:"auto",padding:"0 0 0 0",background:"rgba(0,0,0,0.8)",backdropFilter:"blur(10px)",borderBottom:"1px solid rgba(255,255,255,0.06)"}}>
+        {tabs.map(([t,e,l])=>(
+          <button key={t} onClick={()=>setTab(t)} className="tab-btn"
+            style={{flex:"0 0 auto",background:tab===t?data.color+"33":"transparent",
+              border:"none",borderBottom:tab===t?`2px solid ${data.accent}`:"2px solid transparent",
+              color:tab===t?data.accent:"rgba(245,237,216,0.45)",
+              padding:"12px 14px",fontSize:12,cursor:"pointer",fontFamily:"Lora,serif",
+              display:"flex",flexDirection:"column",alignItems:"center",gap:2,transition:"all 0.25s",minWidth:64}}>
+            <span style={{fontSize:16}}>{e}</span>
+            <span>{l}</span>
+          </button>
+        ))}
+      </div>
+
+      <div style={{padding:"16px 16px 40px",maxWidth:520,margin:"0 auto"}}>
+
+        {/* ── VOCABULARY TAB ── */}
+        {tab==="vocab"&&(
+          <div className="page-enter">
+            {/* CEFR goal */}
+            <div style={{background:data.color+"18",border:`1px solid ${data.color}44`,borderRadius:12,padding:"10px 14px",marginBottom:16,fontSize:11,color:"rgba(245,237,216,0.6)",lineHeight:1.5}}>
+              <strong style={{color:data.accent}}>CEFR {level}:</strong> {mod.cefr}
+            </div>
+
+            {/* Flashcard with image */}
+            <div className="flip-card" style={{height:vocabImg?340:260,marginBottom:12}} onClick={()=>setFlipped(f=>!f)}>
+              <div className={`flip-inner ${flipped?"flipped":""}`} style={{height:"100%"}}>
+                {/* Front */}
+                <div className="flip-front" style={{height:"100%",background:"rgba(255,255,255,0.04)",borderRadius:24,overflow:"hidden",border:`1.5px solid ${data.color}44`,position:"absolute",width:"100%"}}>
+                  {vocabImg&&<div style={{height:180,overflow:"hidden",position:"relative"}}>
+                    <img src={vocabImg} alt={currVocab.it} style={{width:"100%",height:"100%",objectFit:"cover",transition:"transform 0.6s ease"}}/>
+                    <div style={{position:"absolute",inset:0,background:"linear-gradient(to bottom,transparent 50%,rgba(0,0,0,0.9))"}}/>
+                    {progress[`${level.toLowerCase()}_${mod.id}_${cardIdx}`]&&(
+                      <div style={{position:"absolute",top:10,right:10,background:"#4CAF50",color:"#fff",borderRadius:20,padding:"2px 10px",fontSize:10,fontWeight:"bold"}}>✓ Learned</div>
+                    )}
+                  </div>}
+                  <div style={{padding:vocabImg?"16px 20px 20px":"32px 24px 24px",textAlign:"center",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:vocabImg?"flex-start":"center",flex:1}}>
+                    <div style={{fontSize:10,color:"rgba(245,237,216,0.35)",marginBottom:8,letterSpacing:1.5,textTransform:"uppercase"}}>Italiano</div>
+                    <div style={{fontFamily:"Playfair Display",fontSize:vocabImg?26:32,color:data.accent,fontWeight:700,marginBottom:8,lineHeight:1.2}}>{currVocab.it}</div>
+                    <div style={{fontSize:12,color:"rgba(245,237,216,0.45)",fontStyle:"italic",marginBottom:12}}>[{currVocab.pron}]</div>
+                    <button onClick={e=>{e.stopPropagation();setIsSpeaking(true);speakItalian(currVocab.it,0.78,()=>setIsSpeaking(false));}} className="btn"
+                      style={{background:isSpeaking?data.color:data.color+"44",border:`1px solid ${data.color}66`,
+                        color:data.accent,borderRadius:20,padding:"6px 16px",fontSize:12,cursor:"pointer",fontFamily:"Lora,serif",transition:"all 0.2s"}}>
+                      {isSpeaking?"🔊 Playing...":"🔊 Hear it"}
+                    </button>
+                    <div style={{fontSize:10,color:"rgba(245,237,216,0.25)",marginTop:12}}>Tap to reveal English →</div>
+                  </div>
+                </div>
+                {/* Back */}
+                <div className="flip-back" style={{height:"100%",background:`linear-gradient(135deg,${data.color}22,${data.accent}11)`,borderRadius:24,border:`1.5px solid ${data.accent}55`,position:"absolute",width:"100%",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"28px 24px",textAlign:"center"}}>
+                  <div style={{fontSize:10,color:"rgba(245,237,216,0.35)",marginBottom:12,letterSpacing:1.5,textTransform:"uppercase"}}>English</div>
+                  <div style={{fontFamily:"Playfair Display",fontSize:26,color:"#F5EDD8",fontWeight:700,marginBottom:8}}>{currVocab.en}</div>
+                  <div style={{fontSize:14,color:data.accent,fontStyle:"italic",marginBottom:14}}>« {currVocab.it} »</div>
+                  <div style={{background:"rgba(255,255,255,0.06)",borderRadius:12,padding:"10px 16px",fontSize:12,color:"rgba(245,237,216,0.6)",lineHeight:1.5,maxWidth:280,fontStyle:"italic"}}>
+                    {currVocab.ex}
+                  </div>
+                  <div style={{fontSize:10,color:"rgba(245,237,216,0.25)",marginTop:16}}>← Tap to flip back</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Nav controls */}
+            <div style={{display:"flex",gap:8,marginBottom:12}}>
+              <button onClick={()=>markVocab(cardIdx)} className="btn"
+                style={{flex:2,background:progress[`${level.toLowerCase()}_${mod.id}_${cardIdx}`]?"#4CAF5033":data.color,
+                  color:progress[`${level.toLowerCase()}_${mod.id}_${cardIdx}`]?"#4CAF50":"#fff",
+                  border:`1px solid ${progress[`${level.toLowerCase()}_${mod.id}_${cardIdx}`]?"#4CAF50":data.color}`,
+                  borderRadius:14,padding:"12px",fontSize:13,cursor:"pointer",fontFamily:"Lora,serif",fontWeight:"bold"}}>
+                {progress[`${level.toLowerCase()}_${mod.id}_${cardIdx}`]?"✓ Learned!":"Mark Learned"}
+              </button>
+              <button onClick={()=>{setCardIdx(i=>i===0?mod.vocab.length-1:i-1);setFlipped(false);}} className="btn"
+                style={{flex:1,background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.12)",borderRadius:14,padding:"12px",fontSize:18,cursor:"pointer",color:"#F5EDD8"}}>←</button>
+              <button onClick={()=>{setCardIdx(i=>(i+1)%mod.vocab.length);setFlipped(false);}} className="btn"
+                style={{flex:1,background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.12)",borderRadius:14,padding:"12px",fontSize:18,cursor:"pointer",color:"#F5EDD8"}}>→</button>
+            </div>
+
+            {/* Dots */}
+            <div style={{display:"flex",justifyContent:"center",gap:4,marginBottom:20,flexWrap:"wrap"}}>
+              {mod.vocab.map((_,i)=>(
+                <div key={i} onClick={()=>{setCardIdx(i);setFlipped(false);}}
+                  style={{width:i===cardIdx?20:7,height:7,borderRadius:4,
+                    background:progress[`${level.toLowerCase()}_${mod.id}_${i}`]?"#4CAF50":i===cardIdx?data.accent:"rgba(255,255,255,0.15)",
+                    cursor:"pointer",transition:"all 0.25s"}}/>
+              ))}
+            </div>
+
+            {/* Word list */}
+            <div style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:16,padding:"14px",overflow:"hidden"}}>
+              <div style={{fontFamily:"Playfair Display",color:data.accent,fontSize:13,fontWeight:700,marginBottom:12}}>All {mod.vocab.length} words</div>
+              {mod.vocab.map((v,i)=>(
+                <div key={i} onClick={()=>{setCardIdx(i);setFlipped(false);window.scrollTo({top:0,behavior:"smooth"});}}
+                  style={{display:"flex",justifyContent:"space-between",alignItems:"center",
+                    padding:"8px 12px",borderRadius:10,marginBottom:2,
+                    background:i===cardIdx?data.color+"22":"transparent",cursor:"pointer",transition:"background 0.15s"}}>
+                  <span style={{fontWeight:"bold",color:data.accent,fontSize:13}}>{v.it}</span>
+                  <div style={{display:"flex",alignItems:"center",gap:8}}>
+                    <span style={{fontSize:11,color:"rgba(245,237,216,0.45)"}}>{v.en}</span>
+                    {progress[`${level.toLowerCase()}_${mod.id}_${i}`]&&<span style={{color:"#4CAF50",fontSize:11}}>✓</span>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ── GRAMMAR TAB ── */}
+        {tab==="grammar"&&(
+          <div className="page-enter">
+            <div style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:20,padding:"20px",marginBottom:14}}>
+              <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:14}}>
+                <div style={{background:data.color+"33",borderRadius:12,padding:"10px 12px",fontSize:22}}>📐</div>
+                <div>
+                  <div style={{fontFamily:"Playfair Display",color:data.accent,fontSize:16,fontWeight:700}}>{mod.grammar.title}</div>
+                  <Badge color={data.accent}>CEFR {level} Grammar</Badge>
+                </div>
+              </div>
+              <p style={{fontSize:13,color:"rgba(245,237,216,0.6)",lineHeight:1.7,marginBottom:16,background:"rgba(255,255,255,0.03)",borderRadius:10,padding:"10px 14px",fontStyle:"italic",border:"1px solid rgba(255,255,255,0.07)"}}>
+                {mod.grammar.explanation}
+              </p>
+              {/* Table */}
+              <div style={{overflowX:"auto",marginBottom:14,borderRadius:12,overflow:"hidden",border:"1px solid rgba(255,255,255,0.08)"}}>
+                <table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
+                  <tbody>
+                    {mod.grammar.rows.map((row,i)=>(
+                      <tr key={i} style={{background:i%2===0?"rgba(255,255,255,0.03)":"rgba(255,255,255,0.01)"}}>
+                        {row.map((cell,j)=>(
+                          <td key={j} style={{padding:"9px 12px",color:j===0?data.accent:"rgba(245,237,216,0.7)",
+                            fontWeight:j===0?"bold":"normal",fontFamily:j===0?"Playfair Display,serif":"Lora,serif",lineHeight:1.4}}>
+                            {cell}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {/* Notes */}
+              <div style={{marginBottom:14}}>
+                <div style={{fontSize:11,color:data.accent,marginBottom:8,fontWeight:"bold",letterSpacing:0.5}}>📌 Key Notes</div>
+                {mod.grammar.notes.map((n,i)=>(
+                  <div key={i} style={{display:"flex",gap:8,marginBottom:6,fontSize:12,color:"rgba(245,237,216,0.6)",lineHeight:1.5}}>
+                    <span style={{color:data.accent,flexShrink:0}}>•</span><span>{n}</span>
+                  </div>
+                ))}
+              </div>
+              {/* Examples */}
+              <div style={{background:data.color+"18",borderLeft:`3px solid ${data.color}`,borderRadius:"0 10px 10px 0",padding:"12px 16px"}}>
+                <div style={{fontSize:11,color:data.accent,fontWeight:"bold",marginBottom:8,letterSpacing:0.5}}>✍️ Examples</div>
+                {mod.grammar.examples.map((ex,i)=>(
+                  <div key={i} style={{fontSize:12,color:"rgba(245,237,216,0.7)",marginBottom:5,fontStyle:"italic",lineHeight:1.5}}>{ex}</div>
+                ))}
+              </div>
+            </div>
+            <button onClick={()=>setTab("exercises")} className="btn"
+              style={{width:"100%",background:`linear-gradient(135deg,${data.color},${data.accent})`,color:"#fff",border:"none",
+                borderRadius:14,padding:"14px",fontSize:14,cursor:"pointer",fontFamily:"Lora,serif",fontWeight:"bold",
+                boxShadow:`0 4px 20px ${data.color}44`}}>
+              Practice with Exercises →
+            </button>
+          </div>
+        )}
+
+        {/* ── EXERCISES TAB ── */}
+        {tab==="exercises"&&ex&&(
+          <div className="page-enter">
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
+              <div style={{display:"flex",gap:6}}>
+                {mod.exercises.map((_,i)=>(
+                  <div key={i} style={{width:10,height:10,borderRadius:"50%",
+                    background:exScore.done.includes(i)?(i===exIdx?data.accent:"rgba(255,255,255,0.2)"):i===exIdx?data.accent:"rgba(255,255,255,0.1)",
+                    transition:"all 0.25s"}}/>
+                ))}
+              </div>
+              <Badge color={data.accent}>{exIdx+1}/{mod.exercises.length}</Badge>
+            </div>
+
+            <div className="slide-left" style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:20,padding:"22px 18px",marginBottom:14}}>
+              <div style={{fontSize:10,color:"rgba(245,237,216,0.3)",marginBottom:12,letterSpacing:1.5,textTransform:"uppercase"}}>
+                {ex.type==="choice"?"Multiple Choice":"Fill in the Blank"}
+              </div>
+              <div style={{fontFamily:"Playfair Display",fontSize:16,color:"#F5EDD8",lineHeight:1.5,marginBottom:20}}>{ex.q}</div>
+
+              {ex.type==="choice"&&ex.opts.map((opt,i)=>{
+                let bg="rgba(255,255,255,0.04)",border="rgba(255,255,255,0.1)",col="rgba(245,237,216,0.85)";
+                if(checked){
+                  if(opt===ex.a){bg="#4CAF5022";border="#4CAF50";col="#4CAF50";}
+                  else if(opt===selected){bg="#EF535022";border="#EF5350";col="#EF5350";}
+                }else if(opt===selected){bg=data.color+"33";border=data.color;col="#fff";}
+                return(
+                  <div key={i} onClick={()=>!checked&&setSelected(opt)}
+                    style={{background:bg,border:`2px solid ${border}`,borderRadius:14,padding:"13px 16px",
+                      marginBottom:8,cursor:checked?"default":"pointer",color:col,fontSize:14,
+                      transition:"all 0.2s",fontWeight:checked&&opt===ex.a?"bold":"normal"}}>
+                    {checked&&opt===ex.a?"✓ ":checked&&opt===selected?"✗ ":""}{opt}
+                  </div>
+                );
+              })}
+
+              {ex.type==="fill"&&(
+                <div>
+                  <input value={fillAns} onChange={e=>setFillAns(e.target.value)} disabled={checked}
+                    placeholder="Type your answer..." autoComplete="off"
+                    style={{width:"100%",padding:"14px 16px",borderRadius:14,
+                      border:`2px solid ${checked?(isCorrect()?"#4CAF50":"#EF5350"):fillAns?data.color:"rgba(255,255,255,0.12)"}`,
+                      fontSize:15,background:"rgba(255,255,255,0.05)",
+                      color:checked?(isCorrect()?"#4CAF50":"#EF5350"):"#F5EDD8",
+                      outline:"none",fontFamily:"Lora,serif",transition:"all 0.2s"}}
+                    onKeyDown={e=>e.key==="Enter"&&!checked&&fillAns&&handleCheck()}/>
+                  {ex.hint&&!checked&&<div style={{fontSize:11,color:"rgba(245,237,216,0.3)",marginTop:6,fontStyle:"italic"}}>💡 {ex.hint}</div>}
+                  {checked&&<div className="fade-up" style={{fontSize:13,color:isCorrect()?"#4CAF50":"#EF5350",marginTop:8,fontWeight:"bold"}}>{isCorrect()?"✓ Correct!":` ✗ Answer: "${ex.a}"`}</div>}
+                </div>
+              )}
+            </div>
+
+            {!checked?(
+              <button onClick={handleCheck} disabled={ex.type==="fill"?!fillAns:!selected} className="btn"
+                style={{width:"100%",background:(ex.type==="fill"?fillAns:selected)?`linear-gradient(135deg,${data.color},${data.accent})`:"rgba(255,255,255,0.08)",
+                  color:(ex.type==="fill"?fillAns:selected)?"#fff":"rgba(245,237,216,0.4)",border:"none",
+                  borderRadius:14,padding:"14px",fontSize:14,cursor:(ex.type==="fill"?fillAns:selected)?"pointer":"not-allowed",
+                  fontFamily:"Lora,serif",fontWeight:"bold",transition:"all 0.2s",
+                  boxShadow:(ex.type==="fill"?fillAns:selected)?`0 4px 20px ${data.color}44`:"none"}}>
+                Check Answer
+              </button>
+            ):(
+              <button onClick={nextEx} className="btn"
+                style={{width:"100%",background:`linear-gradient(135deg,${data.color},${data.accent})`,color:"#fff",border:"none",
+                  borderRadius:14,padding:"14px",fontSize:14,cursor:"pointer",fontFamily:"Lora,serif",fontWeight:"bold",
+                  boxShadow:`0 4px 20px ${data.color}44`}}>
+                {exIdx+1<mod.exercises.length?"Next Exercise →":"Restart ↺"}
+              </button>
+            )}
+            {exScore.total>0&&<div style={{marginTop:12,textAlign:"center",fontSize:12,color:"rgba(245,237,216,0.4)"}}>
+              Score: <strong style={{color:data.accent}}>{exScore.correct}/{exScore.total}</strong> · {Math.round(exScore.correct/exScore.total*100)}%
+            </div>}
+          </div>
+        )}
+
+        {/* ── MATCH TAB ── */}
+        {tab==="match"&&<ImageMatchGame mod={mod} data={data}/>}
+
+        {/* ── LISTENING TAB ── */}
+        {tab==="listening"&&<ListeningTab mod={mod} data={data}/>}
+
+        {/* ── SPEAKING TAB ── */}
+        {tab==="speaking"&&<SpeakingTab mod={mod} data={data}/>}
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════
+// TEST SCREEN
+// ═══════════════════════════════════════════════
+function TestScreen({level,onBack}){
+  const data=curriculum[level];
+  const test=levelTests[level];
+  const [idx,setIdx]=useState(0);
+  const [selected,setSelected]=useState(null);
+  const [answered,setAnswered]=useState(false);
+  const [score,setScore]=useState(0);
+  const [done,setDone]=useState(false);
+  const [showConfetti,setShowConfetti]=useState(false);
+
+  const handleAnswer=(opt)=>{
+    if(answered) return;
+    setSelected(opt); setAnswered(true);
+    if(opt===test.questions[idx].a) setScore(s=>s+1);
+  };
+  const next=()=>{
+    if(idx+1>=test.questions.length){
+      setDone(true);
+      const pct=Math.round(((score+(selected===test.questions[idx].a?1:0))/test.questions.length)*100);
+      if(pct>=75) setShowConfetti(true);
+    } else{setIdx(i=>i+1);setSelected(null);setAnswered(false);}
+  };
+
+  const finalScore=done?score:score+(selected===test.questions[idx]?.a?1:0);
+  const pct=Math.round((finalScore/test.questions.length)*100);
+  const grade=pct>=90?"A":pct>=75?"B":pct>=60?"C":pct>=50?"D":"F";
+
+  if(done) return(
+    <div style={{minHeight:"100vh",background:"#0D0D0D",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:28,textAlign:"center"}}>
+      <style>{STYLES}</style>
+      {showConfetti&&<Confetti/>}
+      <div className="page-enter">
+        <div style={{fontSize:72,marginBottom:16,filter:"drop-shadow(0 8px 24px rgba(0,0,0,0.5))"}}>{pct>=75?"🏆":"📖"}</div>
+        <div style={{fontFamily:"Playfair Display",color:"#F5EDD8",fontSize:30,fontWeight:900,marginBottom:6}}>
+          {pct>=75?"Superato!":"Non ancora..."}
+        </div>
+        <p style={{color:"rgba(245,237,216,0.5)",fontSize:14,marginBottom:28}}>
+          {pct>=75?"Excellent work! You've passed the "+level+" certification test.":"Keep studying and try again — you're improving!"}
+        </p>
+        <div style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${data.color}55`,borderRadius:28,padding:"32px 48px",marginBottom:28}}>
+          <div style={{fontFamily:"Playfair Display",fontSize:72,fontWeight:900,color:pct>=75?data.accent:"#EF5350",lineHeight:1}}>{grade}</div>
+          <div style={{color:"rgba(245,237,216,0.6)",fontSize:18,marginTop:6}}>{finalScore}/{test.questions.length} · {pct}%</div>
+          <div style={{marginTop:14}}>
+            <ProgressBar value={finalScore} max={test.questions.length} color={pct>=75?data.accent:"#EF5350"} h={8}/>
+          </div>
+          <div style={{marginTop:10}}>
+            <Badge color={pct>=75?data.accent:"#EF5350"}>{pct>=75?"✓ PASSED":"✗ NOT YET"}</Badge>
+          </div>
+        </div>
+        <div style={{display:"flex",gap:12,flexDirection:"column",maxWidth:280,width:"100%"}}>
+          <button onClick={()=>{setIdx(0);setSelected(null);setAnswered(false);setScore(0);setDone(false);setShowConfetti(false);}} className="btn"
+            style={{background:`linear-gradient(135deg,${data.color},${data.accent})`,color:"#fff",border:"none",borderRadius:14,padding:"14px 32px",fontSize:14,cursor:"pointer",fontFamily:"Lora,serif",fontWeight:"bold",boxShadow:`0 4px 20px ${data.color}55`}}>
+            Retry Test
+          </button>
+          <button onClick={onBack} className="btn"
+            style={{background:"rgba(255,255,255,0.06)",border:`1px solid ${data.color}55`,color:data.accent,borderRadius:14,padding:"12px 32px",fontSize:13,cursor:"pointer",fontFamily:"Lora,serif"}}>
+            Back to {level}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const q=test.questions[idx];
+  return(
+    <div style={{minHeight:"100vh",background:"#0D0D0D"}}>
+      <style>{STYLES}</style>
+      {/* Header */}
+      <div style={{background:`linear-gradient(135deg,${data.color},${data.accent})`,padding:"20px 20px 24px",position:"relative",overflow:"hidden"}}>
+        <div style={{position:"absolute",top:-40,right:-40,width:180,height:180,borderRadius:"50%",background:"rgba(255,255,255,0.06)"}}/>
+        <button onClick={onBack} className="btn" style={{background:"rgba(0,0,0,0.3)",border:"1px solid rgba(255,255,255,0.2)",color:"#fff",borderRadius:10,padding:"6px 12px",fontSize:12,marginBottom:14,cursor:"pointer",fontFamily:"Lora,serif"}}>← Back</button>
+        <div style={{color:"#fff",marginBottom:12,position:"relative"}}>
+          <div style={{fontFamily:"Playfair Display",fontSize:20,fontWeight:700}}>{test.title}</div>
+          <div style={{fontSize:12,opacity:0.75,marginTop:2}}>CEFR {level} · Official certification style</div>
+        </div>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10,position:"relative"}}>
+          <span style={{color:"rgba(255,255,255,0.8)",fontSize:13}}>Q{idx+1} of {test.questions.length}</span>
+          <span style={{color:"#FFD580",fontFamily:"Playfair Display",fontWeight:"bold",fontSize:16}}>{score} pts</span>
+        </div>
+        <div style={{background:"rgba(0,0,0,0.25)",borderRadius:10,height:8,position:"relative"}}>
+          <div style={{height:"100%",borderRadius:10,background:"rgba(255,255,255,0.9)",width:`${(idx/test.questions.length)*100}%`,transition:"width 0.5s ease"}}/>
+        </div>
+      </div>
+
+      <div className="page-enter" style={{padding:"24px 16px",maxWidth:500,margin:"0 auto"}}>
+        <div style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:20,padding:"24px 20px",marginBottom:16}}>
+          <div style={{fontFamily:"Playfair Display",fontSize:17,color:"#F5EDD8",lineHeight:1.6,marginBottom:22}}>{q.q}</div>
+          {q.opts.map((opt,i)=>{
+            let bg="rgba(255,255,255,0.04)",border="rgba(255,255,255,0.1)",col="rgba(245,237,216,0.85)";
+            if(answered){
+              if(opt===q.a){bg="#4CAF5022";border="#4CAF50";col="#4CAF50";}
+              else if(opt===selected){bg="#EF535022";border="#EF5350";col="#EF5350";}
+            }else if(opt===selected){bg=data.color+"33";border=data.color;col="#fff";}
+            return(
+              <div key={i} onClick={()=>handleAnswer(opt)}
+                style={{background:bg,border:`2px solid ${border}`,borderRadius:14,padding:"14px 16px",marginBottom:8,cursor:answered?"default":"pointer",color:col,fontSize:14,transition:"all 0.2s",fontWeight:answered&&opt===q.a?"bold":"normal"}}>
+                {answered&&opt===q.a?"✓ ":answered&&opt===selected?"✗ ":""}{opt}
+              </div>
+            );
+          })}
+        </div>
+        {answered&&(
+          <button onClick={next} className="btn"
+            style={{width:"100%",background:`linear-gradient(135deg,${data.color},${data.accent})`,color:"#fff",border:"none",
+              borderRadius:14,padding:"15px",fontSize:14,cursor:"pointer",fontFamily:"Lora,serif",fontWeight:"bold",
+              boxShadow:`0 4px 20px ${data.color}55`}}>
+            {idx+1>=test.questions.length?"View Results 🎓":"Next Question →"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════
+// ROOT APP
+// ═══════════════════════════════════════════════
+function ItalianApp(){
+  const [screen,setScreen]=useState("home");
+  const [currentLevel,setCurrentLevel]=useState(null);
+  const [currentModule,setCurrentModule]=useState(null);
+  const [progress,setProgress]=useState({});
+
+  useEffect(()=>{
+    if(window.speechSynthesis){
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.onvoiceschanged=()=>window.speechSynthesis.getVoices();
+    }
+  },[]);
+
+  if(screen==="home") return <HomeScreen onSelectLevel={l=>{setCurrentLevel(l);setScreen("level");}} progress={progress}/>;
+  if(screen==="level") return <LevelScreen level={currentLevel} onBack={()=>setScreen("home")} onSelectModule={m=>{setCurrentModule(m);setScreen("module");}} onTest={()=>setScreen("test")} progress={progress}/>;
+  if(screen==="module") return <ModuleScreen level={currentLevel} module={currentModule} onBack={()=>setScreen("level")} progress={progress} setProgress={setProgress}/>;
+  if(screen==="test") return <TestScreen level={currentLevel} onBack={()=>setScreen("level")}/>;
+  return null;
+}
+
+
+    // Mount the app
+    const rootEl = document.getElementById('root');
+    const loadingEl = document.getElementById('loading');
+    const root = ReactDOM.createRoot(rootEl);
+    root.render(<ItalianApp />);
+    loadingEl.style.display = 'none';
+    rootEl.style.display = 'block';
+  </script>
+</body>
+</html>
